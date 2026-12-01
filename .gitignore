@@ -1,0 +1,6 @@
+dist/
+third_party/
+build/
+release/
+node_modules/
+.DS_Store

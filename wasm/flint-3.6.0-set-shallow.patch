@@ -1,0 +1,84 @@
+Description: SET_SHALLOW of nfloat, nfloat_complex and mpn_mod through void wrappers
+ WebAssembly traps when a function is called through a pointer of a different type. FLINT
+ calls the method SET_SHALLOW as a function without a result, but the three functions below
+ return a status; the wrappers call them and discard the status. No computation changes.
+Author: Tonan Kamata
+Last-Update: 2026-11-25
+Forwarded: no
+Note: modified version of FLINT 3.6.0 (GNU LGPL v3 or later), for alexandrov-fold.
+
+--- a/src/nfloat/ctx.c
++++ b/src/nfloat/ctx.c
+@@ -13,6 +13,13 @@
+ #include "gr.h"
+ #include "gr_mat.h"
+ 
++/* SET_SHALLOW is called as a void function; WebAssembly checks the signature. */
++static void
++_nfloat_set_shallow(nfloat_ptr res, nfloat_srcptr x, gr_ctx_t ctx)
++{
++    GR_IGNORE(nfloat_set(res, x, ctx));
++}
++
+ int _nfloat_methods_initialized = 0;
+ 
+ gr_static_method_table _nfloat_methods;
+@@ -46,7 +53,7 @@
+     {GR_METHOD_INIT,            (gr_funcptr) nfloat_init},
+     {GR_METHOD_CLEAR,           (gr_funcptr) nfloat_clear},
+     {GR_METHOD_SWAP,            (gr_funcptr) nfloat_swap},
+-    {GR_METHOD_SET_SHALLOW,     (gr_funcptr) nfloat_set},
++    {GR_METHOD_SET_SHALLOW,     (gr_funcptr) _nfloat_set_shallow},
+     {GR_METHOD_RANDTEST,        (gr_funcptr) nfloat_randtest},
+     {GR_METHOD_WRITE,           (gr_funcptr) nfloat_write},
+     {GR_METHOD_ZERO,            (gr_funcptr) nfloat_zero},
+--- a/src/nfloat/complex.c
++++ b/src/nfloat/complex.c
+@@ -1857,6 +1857,13 @@
+ }
+ 
+ 
++/* SET_SHALLOW is called as a void function; WebAssembly checks the signature. */
++static void
++_nfloat_complex_set_shallow(nfloat_complex_ptr res, nfloat_complex_ptr x, gr_ctx_t ctx)
++{
++    GR_IGNORE(nfloat_complex_set(res, x, ctx));
++}
++
+ int _nfloat_complex_methods_initialized = 0;
+ 
+ gr_static_method_table _nfloat_complex_methods;
+@@ -1890,7 +1897,7 @@
+     {GR_METHOD_INIT,            (gr_funcptr) nfloat_complex_init},
+     {GR_METHOD_CLEAR,           (gr_funcptr) nfloat_complex_clear},
+     {GR_METHOD_SWAP,            (gr_funcptr) nfloat_complex_swap},
+-    {GR_METHOD_SET_SHALLOW,     (gr_funcptr) nfloat_complex_set},
++    {GR_METHOD_SET_SHALLOW,     (gr_funcptr) _nfloat_complex_set_shallow},
+     {GR_METHOD_RANDTEST,        (gr_funcptr) nfloat_complex_randtest},
+     {GR_METHOD_WRITE,           (gr_funcptr) nfloat_complex_write},
+     {GR_METHOD_ZERO,            (gr_funcptr) nfloat_complex_zero},
+--- a/src/mpn_mod/ctx.c
++++ b/src/mpn_mod/ctx.c
+@@ -20,6 +20,13 @@
+     return GR_SUCCESS;
+ }
+ 
++/* SET_SHALLOW is called as a void function; WebAssembly checks the signature. */
++static void
++_mpn_mod_set_shallow(nn_ptr res, nn_srcptr x, gr_ctx_t ctx)
++{
++    GR_IGNORE(mpn_mod_set(res, x, ctx));
++}
++
+ int _mpn_mod_methods_initialized = 0;
+ 
+ gr_static_method_table _mpn_mod_methods;
+@@ -48,7 +55,7 @@
+     {GR_METHOD_INIT,            (gr_funcptr) mpn_mod_init},
+     {GR_METHOD_CLEAR,           (gr_funcptr) mpn_mod_clear},
+     {GR_METHOD_SWAP,            (gr_funcptr) mpn_mod_swap},
+-    {GR_METHOD_SET_SHALLOW,     (gr_funcptr) mpn_mod_set},
++    {GR_METHOD_SET_SHALLOW,     (gr_funcptr) _mpn_mod_set_shallow},
+     {GR_METHOD_RANDTEST,        (gr_funcptr) mpn_mod_randtest},
+     {GR_METHOD_WRITE,           (gr_funcptr) mpn_mod_write},
+     {GR_METHOD_ZERO,            (gr_funcptr) mpn_mod_zero},

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alexandrov Fold</title>
+<meta name="description" content="Draw polygons, glue their edges, and fold the convex polyhedron of Alexandrov's theorem.">
+<meta name="version" content="__VERSION__">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23f6f4ef' stroke='%231f6f8b' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 2.5l8.5 4.7v9.6L12 21.5l-8.5-4.7V7.2z'/%3E%3Cpath d='M3.5 7.2L12 12l8.5-4.8M12 12v9.5'/%3E%3C/svg%3E">
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('af-theme'); } catch (e) { t = null; }
+  if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<style>
+
+:root {
+  color-scheme:light;
+  --bg:#f6f4ef; --panel:#fffdf8; --ink:#22262b; --sub:#666b72; --line:#d9d4c8; --border:#878d94;
+  --accent:#1e6b87; --accent-ink:#fff; --accent-soft:#d5e2e2; --edge:#39424c;
+  --warn:#bd2c1a; --amber:#985400; --amber-soft:#c3a583; --ok:#25703f;
+  --back:#b9b2a4; --track:#e4dfd3; --fill:#70767d;
+}
+:root[data-theme='dark'] {
+  color-scheme:dark;
+  --bg:#171a1e; --panel:#20242a; --ink:#e7e4dc; --sub:#a0a4aa; --line:#3a4048; --border:#7f8790;
+  --accent:#6cc3de; --accent-ink:#10222a; --accent-soft:#2c3e47; --edge:#b9c2ca;
+  --warn:#ff9c8c; --amber:#f0a93a; --amber-soft:#98743a; --ok:#72cf9a;
+  --back:#5a5650; --track:#2c323a; --fill:#8b95a0;
+}
+* { box-sizing:border-box; }
+html, body { height:100%; margin:0; overflow:hidden; overscroll-behavior:none; }
+body {
+  background:var(--bg); color:var(--ink);
+  font:14px/1.5 system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+}
+button, input { font:inherit; color:inherit; }
+input { user-select:text; -webkit-user-select:text; }
+button { cursor:pointer; touch-action:manipulation; }
+button:disabled { opacity:.35; cursor:default; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+svg {
+  display:block; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
+}
+
+#board { position:fixed; inset:0; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; }
+canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; display:block; }
+#c3 { visibility:hidden; }
+.round {
+  position:absolute; width:44px; height:44px; border-radius:50%; border:0; padding:0;
+  background:var(--panel); box-shadow:0 1px 5px #0003; display:grid; place-items:center;
+}
+.round:hover:not(:disabled), .round.on { color:var(--accent); }
+#plus { left:calc(12px + env(safe-area-inset-left)); top:calc(12px + env(safe-area-inset-top)); }
+#undo { left:calc(66px + env(safe-area-inset-left)); top:calc(12px + env(safe-area-inset-top)); }
+#more { right:calc(12px + env(safe-area-inset-right)); top:calc(12px + env(safe-area-inset-top)); }
+
+/* the row at the bottom: tools, unit, band, completion */
+#dock {
+  position:absolute; left:calc(12px + env(safe-area-inset-left)); right:calc(12px + env(safe-area-inset-right));
+  bottom:calc(14px + env(safe-area-inset-bottom)); max-width:640px; margin:0 auto;
+  display:flex; gap:10px; align-items:center;
+}
+#dock .round { position:static; flex:none; }
+#rest { background:var(--accent); color:var(--accent-ink); display:none; }
+#rest:hover:not(:disabled) { color:var(--accent-ink); box-shadow:0 0 0 3px var(--accent-soft); }
+#tools {
+  position:absolute; left:0; bottom:52px; display:none; border-radius:22px;
+  background:var(--panel); box-shadow:0 1px 5px #0003;
+}
+#tools button {
+  width:48px; height:44px; border:0; border-radius:22px; padding:0;
+  background:none; color:var(--sub); display:grid; place-items:center;
+}
+#tools button:hover { color:var(--accent); }
+#tools button.on { background:var(--accent); color:var(--accent-ink); }
+#chip {
+  height:44px; min-width:54px; border:0; border-radius:22px; padding:0 14px;
+  background:var(--panel); box-shadow:0 1px 5px #0003; font-weight:600; font-variant-numeric:tabular-nums;
+}
+#chip:hover, #chip.on { color:var(--accent); }
+#band {
+  flex:1; min-width:0; height:44px; border-radius:22px; padding:0 12px; color:var(--sub);
+  background:var(--panel); box-shadow:0 1px 5px #0003;
+  display:flex; align-items:center; gap:10px; cursor:pointer; touch-action:none;
+}
+#track { position:relative; flex:1; height:12px; margin:0 9px; border-radius:6px; background:var(--track); }
+#fill {
+  position:absolute; left:0; top:0; bottom:0; border-radius:6px; background:var(--fill);
+  transition:width .25s, background-color .4s;
+}
+#knob {
+  position:absolute; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%;
+  background:var(--panel); border:4px solid var(--amber); box-shadow:0 1px 4px #0004; display:none;
+  transition:border-color .4s, background-color .4s;
+}
+#band.bad #fill { background:var(--warn); }
+#band.calc #fill {
+  background:repeating-linear-gradient(115deg, var(--amber) 0 9px, var(--amber-soft) 9px 18px);
+  background-size:39.7px 100%; animation:move 1s linear infinite;
+}
+#band.ready #fill { background:var(--amber); }
+#band.done #fill { background:var(--ok); }
+#band.ready #knob, #band.done #knob { display:block; }
+#band.done #knob { border-color:var(--ok); background:var(--ok); }
+#band.ready #solid { color:var(--amber); }
+#band.done #solid { color:var(--ok); }
+#band.proving #knob { animation:pulse 1s infinite alternate; }
+@keyframes move { to { background-position:39.7px 0; } }
+@keyframes pulse { to { border-color:var(--amber-soft); } }
+
+/* what lies on the board */
+#marks { position:absolute; inset:0; pointer-events:none; }
+#marks > * { pointer-events:auto; position:absolute; }
+#marks .m {
+  width:34px; height:34px; border-radius:50%; border:0; padding:0;
+  background:var(--panel); color:var(--accent); box-shadow:0 1px 4px #0003;
+  display:none; place-items:center; transform:translate(-50%, -50%);
+}
+#marks .m.danger { color:var(--warn); }
+#elen {
+  width:6.2em; text-align:center; transform:translate(-50%, -50%); padding:2px 4px;
+  border:2px solid var(--accent); border-radius:8px; background:var(--panel);
+}
+#tip, #toast { position:absolute; pointer-events:none; display:none; white-space:nowrap; border-radius:8px; font-size:13px; }
+#tip { background:var(--panel); border:1px solid var(--line); padding:1px 7px; }
+#toast {
+  background:var(--ink); color:var(--bg); padding:6px 12px;
+  width:max-content; max-width:calc(100vw - 16px); white-space:normal;
+}
+#hint {
+  position:absolute; left:50%; top:46%; width:min(240px, 60vw); transform:translate(-50%, -50%);
+  color:var(--accent); opacity:.55; pointer-events:none; display:none;
+}
+#hint path { stroke-width:3; stroke-dasharray:100; stroke-dashoffset:100; animation:stroke 3.2s ease-in-out infinite; }
+#hint circle {
+  fill:var(--accent); stroke:none; offset-path:path('M42 96 L30 40 L84 18 L118 52 L100 100 Z');
+  animation:along 3.2s ease-in-out infinite;
+}
+@supports not (offset-path:path('M0 0')) { #hint circle { display:none; } }
+@keyframes stroke {
+  0% { stroke-dashoffset:100; }
+  70%, 88% { stroke-dashoffset:0; opacity:1; }
+  100% { stroke-dashoffset:0; opacity:0; }
+}
+@keyframes along {
+  0% { offset-distance:0%; }
+  70%, 88% { offset-distance:100%; opacity:1; }
+  100% { offset-distance:100%; opacity:0; }
+}
+
+/* the popover */
+#pop {
+  position:absolute; z-index:5; display:none; padding:10px; border-radius:14px; overflow:auto;
+  max-width:min(336px, calc(100vw - 16px)); max-height:calc(100vh - 150px); max-height:calc(100dvh - 150px);
+  background:var(--panel); box-shadow:0 6px 24px #0004; touch-action:pan-y;
+}
+#pop .grid { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; }
+#pop .grid + .grid {
+  margin-top:8px; padding-top:8px; border-top:1px solid var(--line); grid-template-columns:repeat(4, 1fr);
+}
+#pop .pic {
+  border:0; border-radius:10px; background:none; padding:5px;
+  aspect-ratio:1; min-width:48px; display:grid; place-items:center;
+}
+#pop .pic svg { width:100%; height:100%; overflow:visible; }
+#pop .pic:hover, #pop .item:hover:not(:disabled), #pop .num:hover:not(:disabled) { background:var(--accent-soft); }
+#pop .item { display:block; width:100%; text-align:left; border:0; border-radius:8px; background:none; padding:7px 10px; }
+#pop hr { border:0; border-top:1px solid var(--line); margin:6px 0; }
+#pop .info { font-size:13px; color:var(--sub); padding:2px 10px; max-width:300px; }
+#pop .info b { color:var(--ink); }
+#pop .nums { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+#pop .num { border:1px solid var(--border); border-radius:9px; background:none; min-width:46px; min-height:38px; padding:2px 8px; }
+#pop .num.on { border-color:var(--accent); color:var(--accent); font-weight:600; }
+#pop .num.bad { border-color:var(--warn); color:var(--warn); border-style:dashed; }
+#pop .num.wide { width:100%; }
+#pop .save { display:flex; gap:12px; align-items:center; padding:5px 2px; }
+#pop .save + .save { border-top:1px solid var(--line); }
+#pop .thumb { flex:none; width:68px; height:68px; border-radius:10px; padding:4px; background:#fff; border:1px solid var(--line); }
+#pop .thumb.none { background:none; border-color:transparent; color:var(--sub); padding:19px; }
+#pop .thumb svg { width:100%; height:100%; pointer-events:none; }
+#pop .thumb:not(.none) svg [stroke] { vector-effect:non-scaling-stroke; stroke-width:1px; }
+#pop .thumb svg text { display:none; }
+#pop .chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+#pop .chips .num { min-width:38px; min-height:36px; padding:2px 5px; font-size:13px; }
+#pop input { width:4.6em; min-height:34px; border:1px solid var(--border); border-radius:9px; background:var(--bg); padding:2px 8px; }
+#pop label { display:flex; gap:6px; align-items:center; color:var(--sub); margin-bottom:6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation:none !important; transition:none !important; }
+  #hint path { stroke-dashoffset:0; }
+}
+</style>
+</head>
+<body>
+<div id="board">
+  <canvas id="c3" aria-hidden="true"></canvas><canvas id="c2" role="img" data-l="board"></canvas>
+  <svg id="hint" viewBox="0 0 150 120" aria-hidden="true"><path pathLength="100" d="M42 96 L30 40 L84 18 L118 52 L100 100 Z"/><circle r="6"/></svg>
+  <div id="marks">
+    <button class="m" id="mdup" data-l="dup"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="6" y="2" width="10" height="10" rx="1.5"/><path d="M12 12v4H2V6h4"/></svg></button>
+    <button class="m" id="mmir" data-l="mir"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1v16M6 4v10L1.5 14zM12 4v10l4.5 0z"/></svg></button>
+    <button class="m" id="mcut" data-l="cut"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="5" cy="5.5" r="2.5"/><circle cx="5" cy="12.5" r="2.5"/><path d="M7 7l8 7M7 11l8 -7"/></svg></button>
+    <button class="m danger" id="mdel" data-l="del"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 4.5h13M6.5 4.5v-2h5v2M4.5 4.5l.8 11h7.4l.8-11"/></svg></button>
+    <button class="m" id="mjoin" data-l="join"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M8 3H2v12h6M10 3h6v12h-6"/><path d="M9 4.5v9" stroke-dasharray="1.5 3"/></svg></button>
+    <button class="m danger" id="munglue" data-l="unglue"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14"/></svg></button>
+  </div>
+  <div id="tip"></div>
+  <button class="round" id="plus" aria-haspopup="dialog" aria-expanded="false" data-l="plus"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg></button>
+  <button class="round" id="undo" data-l="undo"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h8a5 5 0 0 1 0 10H8"/></svg></button>
+  <button class="round" id="more" aria-haspopup="dialog" aria-expanded="false" data-l="more"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h.01M10 10h.01M16 10h.01" stroke-width="4"/></svg></button>
+  <div id="dock">
+    <div id="tools" role="group" data-l="mode">
+      <button data-tool="select" data-l="tSelect"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l11 6-5 1.5L8.5 16z"/></svg></button>
+      <button data-tool="draw" data-l="tDraw"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 15l4-9 8 4"/><g fill="currentColor"><circle cx="4" cy="15" r="1.6"/><circle cx="8" cy="6" r="1.6"/><circle cx="16" cy="10" r="1.6"/></g></svg></button>
+      <button data-tool="free" data-l="tFree"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 14c3-10 6-10 6-5s2 6 4 1 3-4 4-3"/></svg></button>
+      <button data-tool="glue" data-l="tGlue"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 3.5v13M17.5 3.5v13M5 10h3.5M15 10h-3.5M7 8l2 2-2 2M13 8l-2 2 2 2"/></svg></button>
+      <button data-tool="cut" data-l="tCut"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="5.5" r="2.5"/><circle cx="5" cy="14.5" r="2.5"/><path d="M7 7l10 9M7 13l10 -9"/></svg></button>
+    </div>
+    <button class="round" id="mode" data-l="mode"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5.5" height="5.5" rx="1.5"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1.5"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1.5"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.5"/></svg></button>
+    <button id="chip" aria-haspopup="dialog" aria-expanded="false" data-l="unit"></button>
+    <div id="band" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-l="fold">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg>
+      <div id="track"><div id="fill"></div><div id="knob"></div></div>
+      <svg id="solid" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8.5 4.7v9.6L12 21.5l-8.5-4.7V7.2zM3.5 7.2L12 12l8.5-4.8M12 12v9.5"/></svg>
+    </div>
+    <button class="round" id="rest" data-l="rest"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5l5 5-5 5M9.5 5l5 5-5 5M17 4.5v11"/></svg></button>
+  </div>
+  <div id="pop" role="dialog"></div>
+  <div id="toast" role="status"></div>
+</div>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<script type="module" src="src/ui/main.js"></script>
+</body>
+</html>

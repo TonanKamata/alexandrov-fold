@@ -1,0 +1,46 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      FLINT: flint-3.6.0
+      FLINT_SHA256: 134d39731a6dd926254625d646d85bf5990c68a3f2326cd54d2a6983e3e11dd8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: GMP and MPFR
+        run: sudo apt-get update && sudo apt-get install -y libgmp-dev libmpfr-dev
+      - name: Cache FLINT
+        id: flint
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/flint
+          key: ${{ env.FLINT }}-${{ env.FLINT_SHA256 }}-ubuntu-24.04-x86_64-gcc13
+      - name: Build FLINT
+        if: steps.flint.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSLO "https://github.com/flintlib/flint/releases/download/v3.6.0/$FLINT.tar.xz"
+          echo "$FLINT_SHA256  $FLINT.tar.xz" | sha256sum -c -
+          tar -xf "$FLINT.tar.xz"
+          cd "$FLINT"
+          ./configure --prefix="$HOME/flint" --disable-static
+          make -j"$(nproc)"
+          make install
+      - name: Build the certifier
+        run: |
+          cmake -S cpp -B build/cpp -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$HOME/flint"
+          cmake --build build/cpp -j"$(nproc)"
+      - name: Test the certifier
+        run: LD_LIBRARY_PATH="$HOME/flint/lib" ctest --test-dir build/cpp --output-on-failure
+      - name: Test the application
+        run: npm test
