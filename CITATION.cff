@@ -1,4 +1,10 @@
-cff-version: 1.2.0
+cff-version: 1.2.1
+date-released: 2026-12-02
+doi: 10.5281/zenodo.24748153
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24748153
+    description: The concept DOI on Zenodo, which refers to all versions.
 message: "If you use this software, please cite it using the metadata from this file."
 title: alexandrov-fold
 abstract: >-
