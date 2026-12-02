@@ -157,16 +157,27 @@ Provisional edges are amber in PDF and SVG.
 - **Scope.** For a sphere glued as described in Input, the application computes the convex
   polyhedron of Alexandrov's theorem (its combinatorial type and squared edge lengths)
   numerically and, when the certifier succeeds, with a computer proof.
-- **Complexity.** The author has a proof, not yet published or refereed, of the following. For
-  polygons whose angles are multiples of π/k and whose edge lengths are rational, a combinatorial
-  type of the polyhedron (its edges as arcs on the glued surface, with diagonals that triangulate
-  the faces) and the squared lengths of these arcs can be computed exactly in 2^O(k)·poly(n, b)
-  bit operations; a flat polyhedron is reported as such. Here n is the number of polygon
-  vertices, including the points that divide an edge where a gluing ends, and b is the bit length
-  of the rational numbers of the input, the lengths between consecutive vertices. The
-  coordinates of the vertices of the polyhedron are not part of this output. The bound is
-  polynomial for fixed k. This claim is not established here, and the reference will be added
-  when the paper is available. Nothing in this repository depends on it.
+- **Complexity.** The author has a proof of the following, to be published in a paper that has
+  not yet been refereed. For polygons whose angles are multiples of π/k and whose edge lengths
+  are rational, a combinatorial type of the polyhedron (its edges as arcs on the glued surface,
+  with diagonals that triangulate the faces) and the squared lengths of these arcs can be
+  computed exactly in 2^O(k)·poly(n, b) bit operations; a flat polyhedron is reported as such.
+  Here n is the number of polygon vertices, including the points that divide an edge where a
+  gluing ends, and b is the bit length of the rational numbers of the input, the lengths between
+  consecutive vertices. The coordinates of the vertices of the polyhedron are not part of this
+  output. The bound is polynomial for fixed k.
+- **Formalized part of the complexity claim.** The algorithm searches over the crossing-free
+  subsets of a set of shortest arcs between the cone points, and its running time is
+  2^O(k)·poly(n, b) because there are at most 2^O(k) of them. This bound is proved in Lean 4
+  with Mathlib, in [formal/](formal/README.md), under the following conditions on the arcs and
+  the cone points: each arc joins two distinct cone points; crossing arcs have no end point in
+  common; a set of arcs no two of which cross has at most three times as many arcs as end
+  points; and the curvatures at the cone points are positive multiples of π/k summing to 4π.
+  Under these conditions there are at most 2^(64m) crossing-free subsets, where m is the number
+  of cone points, and at most 4k cone points, hence at most 2^(256k) subsets. That the shortest
+  arcs of the glued surface satisfy these conditions, the exact test of each candidate and the
+  bit complexity are proved in the paper and are not formalized. The reference will be added
+  when the paper is available. The application does not depend on this claim.
 - **Relation to the implementation.** The certifier does not implement that algorithm: it proves
   the numerical candidate as in step 3 above. It has no running-time guarantee; when it runs out
   of time it reports the case as undecided, and it does not report as certified a result it has
@@ -375,6 +386,7 @@ FLINT and the Emscripten runtime).
 | `tools/` | development server, single-file build, release files, comparison tools |
 | `wasm/` | the WebAssembly build of the certifier |
 | `cpp/` | the certifier in C++ and its tests |
+| `formal/` | the Lean formalization of the counting bound of the complexity claim |
 
 ## References
 
