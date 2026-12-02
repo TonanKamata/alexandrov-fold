@@ -5,24 +5,30 @@ on:
   pull_request:
 permissions:
   contents: read
+# one run per branch or pull request; a newer push to a pull request cancels the older run
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-24.04
+    # with room for building FLINT when the cache misses
+    timeout-minutes: 45
     env:
       FLINT: flint-3.6.0
       FLINT_SHA256: 134d39731a6dd926254625d646d85bf5990c68a3f2326cd54d2a6983e3e11dd8
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: GMP and MPFR
         run: sudo apt-get update && sudo apt-get install -y libgmp-dev libmpfr-dev
       - name: Cache FLINT
         id: flint
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/flint
           key: ${{ env.FLINT }}-${{ env.FLINT_SHA256 }}-ubuntu-24.04-x86_64-gcc13

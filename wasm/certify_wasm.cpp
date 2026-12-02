@@ -53,18 +53,32 @@ static alex::BIResult hook_bi_hp(const alex::Surface& S, long N, const std::vect
 #undef solve_bi
 #undef solve_bi_hp
 
-static std::string guarded(const std::string& path, double budget, int& nv) {
+// The record of certify_surf for the input, or a record with the status of the error. The
+// caller reads the status and the kind of proof from the fields of the record, not from its text.
+static Rec guarded(const std::string& path, double budget, int& nv) {
+    Rec err;
     try {
         SurfFile F = read_surf(path);
         nv = F.S->nv();
         try {
-            return run(F, budget).json();
+            return run(F, budget);
         } catch (const std::logic_error& e) {
-            return "{\"name\": " + esc(F.name) + ", \"status\": " + esc(std::string("exact-failed ") + e.what()) + "}";
+            err.set("name", esc(F.name));
+            err.set("status", esc(std::string("exact-failed ") + e.what()));
         }
     } catch (const std::exception& e) {
-        return "{\"name\": \"\", \"status\": " + esc(std::string("error ") + e.what()) + "}";
+        err = Rec{};
+        err.set("name", esc(""));
+        err.set("status", esc(std::string("error ") + e.what()));
     }
+    return err;
+}
+
+// The value of a field of a record (JSON text, e.g. "\"interval\""), or "" if it is absent.
+static std::string field(const Rec& r, const std::string& key) {
+    for (const auto& p : r.kv)
+        if (p.first == key) return p.second;
+    return "";
 }
 
 extern "C" const char* alex_certify(const char* text, double budget) {
@@ -75,9 +89,11 @@ extern "C" const char* alex_certify(const char* text, double budget) {
     last_interval = {};
     setenv("CERT_THREADS", "1", 1);
     int nv = 0;
-    const std::string rec = guarded(path, budget, nv);
-    std::string s = "{\"record\": " + rec + ", \"nv\": " + std::to_string(nv) + ", \"bi_flips\": " + list(hook_flips);
-    if (rec.find("\"proof\": \"interval\"") != std::string::npos) {
+    const Rec rec = guarded(path, budget, nv);
+    const bool certified = field(rec, "status") == esc("certified");
+    const std::string proof_kind = field(rec, "proof");   // set only on a certified record
+    std::string s = "{\"record\": " + rec.json() + ", \"nv\": " + std::to_string(nv) + ", \"bi_flips\": " + list(hook_flips);
+    if (certified && proof_kind == esc("interval")) {
         std::vector<std::string> tri, edges, x;
         for (auto& t : last_interval.tri) tri.push_back(list(std::vector<int>(t.begin(), t.end())));
         for (auto& e : last_interval.edges)
@@ -85,7 +101,7 @@ extern "C" const char* alex_certify(const char* text, double budget) {
         for (auto& p : last_interval.x) x.push_back(list(std::vector<std::string>(p.begin(), p.end()), true));
         s += ", \"interval\": {\"bits\": " + std::to_string(last_interval.bits) + ", \"triangles\": " + list(tri) +
              ", \"edges\": " + list(edges) + ", \"coordinates\": " + list(x) + "}";
-    } else if (rec.find("\"status\": \"certified\"") != std::string::npos) {
+    } else if (certified && proof_kind == esc("field")) {
         const auto& c = cert_test::last_candidate();
         std::vector<std::string> polys;
         for (auto& p : c.polys) polys.push_back(list(p, true));
@@ -98,6 +114,13 @@ extern "C" const char* alex_certify(const char* text, double budget) {
 
 #ifdef ALEX_NATIVE_TEST  // the same output from a native build, to compare the two
 int main(int argc, char** argv) {
+    // PROOF=field asks for the proof in a number field even where the interval proof would do,
+    // as for certify_surf (the page always uses auto)
+    if (const char* p = std::getenv("PROOF")) proof = p;
+    if (proof != "auto" && proof != "field" && proof != "interval") {
+        std::fprintf(stderr, "PROOF has to be auto, field or interval\n");
+        return 2;
+    }
     for (int i = 1; i < argc; ++i) {
         std::ifstream f(argv[i]);
         std::stringstream b;

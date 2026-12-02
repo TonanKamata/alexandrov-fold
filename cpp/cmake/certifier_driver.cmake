@@ -1,5 +1,5 @@
 # The certifier, as a command line tool.
-add_executable(certify_surf tools/certify_surf.cpp)
+add_executable(certify_surf ${CMAKE_CURRENT_LIST_DIR}/../tools/certify_surf.cpp)
 target_link_libraries(certify_surf PRIVATE alex)
 
 # A doubly covered pentagon on which BI returns OK with a multiple edge, so the exact

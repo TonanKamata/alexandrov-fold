@@ -1,7 +1,9 @@
 #!/bin/bash
 # Build the certifier (the C++ sources in cpp/) for WebAssembly (after build-deps.sh):
 #   dist/certify.wasm, dist/certify.cjs   for the page (input and output through memory)
-#   dist/certify.sources   SHA-256 of the sources and of these two files; tools/build.mjs compares them
+#   dist/certify.sources   the compiler (a comment line: the first line of emcc --version), and the
+#                          SHA-256 of the sources and of these two files; tools/build.mjs compares
+#                          the checksums and skips the comment
 #   third_party/wasm64/bin/certify_surf.cjs   the original command line tool, for node
 # OUT=DIR: write everything below DIR instead (to compare a fresh build with the present one).
 set -euo pipefail
@@ -17,6 +19,7 @@ UNITS="field surface surf_io bi bi_hp recognize certify flat"
 # taken before the compilation: a source that changes meanwhile is noticed later
 SUMS=$OBJ/certify.sources
 (
+  echo "# toolchain: $(emcc --version | head -n 1)"
   cd "$ROOT"
   shasum -a 256 wasm/certify_wasm.cpp wasm/build.sh wasm/env.sh wasm/*.patch wasm/SHA256SUMS
   (cd "$TP" && shasum -a 256 wasm64/lib/*.a | sed 's|  |  third_party/|')

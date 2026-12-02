@@ -2,9 +2,10 @@
 
 Exact computations on flat cone surfaces glued from polygons over a number field K, written
 directly on FLINT, and the certifier `certify_surf`, which proves the convex polyhedron of
-Alexandrov's theorem [Ale05] for a triangulated flat surface over **Q**(ζ_N).
-The certifier is not the algorithm of the forthcoming paper, polynomial for fixed k (see
-[Scope and complexity](../README.md#scope-and-complexity)) and has no running-time guarantee.
+Alexandrov's theorem [Ale05] for a triangulated flat surface over **Q**(ζ_N), when it
+succeeds. The certifier is not the algorithm, polynomial for fixed k, of the paper in preparation
+mentioned in [Scope and complexity](../README.md#scope-and-complexity) (a result not established
+here, on which nothing in this directory depends), and it has no running-time guarantee.
 
 The browser application in the parent directory runs `certify_surf` as WebAssembly
 (`../wasm/`). This directory also builds natively as a library, the command line tool and tests.
@@ -66,9 +67,9 @@ pass on macOS (Apple clang, FLINT 3.6.0 from Homebrew) and, in continuous integr
 (`../.github/workflows/ci.yml`), on Ubuntu 24.04 x86-64 (GCC, GMP and MPFR of the distribution,
 FLINT 3.6.0 built from its release archive).
 
-The longest tests are `golden_certificates` (about a minute) and `golden_interval`: they run
-`certify_surf` on the 148 stored surfaces in `tests/golden/surf/` (boxes, roofed boxes,
-surfaces glued from π/k polygons, and nets of the 92 Johnson solids) and compare with
+The longest tests are `golden_certificates` and `golden_interval` (each takes one to a few
+minutes): they run `certify_surf` on the 148 stored surfaces in `tests/golden/surf/` (boxes,
+roofed boxes, surfaces glued from π/k polygons, and nets of the 92 Johnson solids) and compare with
 `tests/golden/certificates.jsonl`: status, face sizes, numbers of faces and edges, Euler
 characteristic, field degree and minimal polynomial exactly, and the squared distances of all
 vertex pairs to a relative error of 10⁻⁹. They then alter each stored item once and check that

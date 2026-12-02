@@ -1,4 +1,7 @@
 { "name": "alexandrov-fold", "version": "1.1.0", "private": true,
   "description": "Glue polygons in the browser, check Alexandrov's conditions, compute and certify the edges of the convex polyhedron, and fold it.",
+  "author": "Tonan Kamata",
+  "homepage": "https://github.com/TonanKamata/alexandrov-fold#readme",
+  "bugs": { "url": "https://github.com/TonanKamata/alexandrov-fold/issues" },
   "repository": { "type": "git", "url": "https://github.com/TonanKamata/alexandrov-fold.git" },
   "license": "MIT", "type": "module", "engines": { "node": ">=22" }, "scripts": { "test": "node --test \"tests/*.test.js\"", "build": "node tools/build.mjs" } }

@@ -2,8 +2,9 @@
 
 Draw polygons, glue their edges, and see the convex polyhedron that Alexandrov's theorem
 promises. The application checks Alexandrov's conditions exactly; when they hold, it computes the
-edges of the polyhedron numerically, proves them with an exact certifier, and animates the
-folding. Everything runs in the browser, without any network access.
+edges of the polyhedron numerically, tries to prove them with a rigorous certifier (by interval
+arithmetic or by exact computation in a number field), and animates the folding. Everything runs
+in the browser, without any network access.
 
 This repository contains
 
@@ -13,6 +14,10 @@ This repository contains
   WebAssembly (`wasm/`); it also builds natively as a command line tool with its tests.
 
 Japanese: [README.ja.md](README.ja.md).
+
+Author: Tonan Kamata. To cite this software, use the metadata in [CITATION.cff](CITATION.cff)
+(GitHub shows it as "Cite this repository"): alexandrov-fold, version 1.1.0,
+https://github.com/TonanKamata/alexandrov-fold.
 
 ## Input
 
@@ -146,11 +151,13 @@ Provisional edges are amber in PDF and SVG.
 ## Scope and complexity
 
 - **Scope.** For a sphere glued as described in Input, the application computes the convex
-  polyhedron of Alexandrov's theorem: its combinatorial type and squared edge lengths, with a
-  computer proof.
-- **Complexity.** A forthcoming paper will show that, when the edge lengths are rational, this
-  problem can be solved exactly in 2^O(k)·poly(n, b) bit operations, where n is the number of
-  polygon vertices and b the bit length of the input numbers; this is polynomial for fixed k.
+  polyhedron of Alexandrov's theorem (its combinatorial type and squared edge lengths)
+  numerically and, when the certifier succeeds, with a computer proof.
+- **Complexity.** In a paper in preparation, the author proves that, when the edge lengths are
+  rational, this problem can be solved exactly in 2^O(k)·poly(n, b) bit operations, where n is the
+  number of polygon vertices and b the bit length of the input numbers; this is polynomial for
+  fixed k. That result is not established here, and the reference will be added when the paper
+  is available. Nothing in this repository depends on it.
 - **Relation to the implementation.** The certifier does not implement that algorithm: it proves
   the numerical candidate as in step 3 above. It has no running-time guarantee; when it runs out
   of time it reports the case as undecided, and it does not report as certified a result it has
@@ -167,8 +174,8 @@ node tools/serve.mjs
 
 and open http://127.0.0.1:8791/ (the server listens only on this address). Proofs need
 `dist/certify.cjs` and `dist/certify.wasm` (below); without them the application stops at the
-provisional edges. The single-file version, which
-opens from the file system (by a double click), is built into `dist/alexandrov-fold.html` by
+provisional edges. The single-file version, which opens from the file system (by a double
+click), is built into `dist/alexandrov-fold.html` by
 
 ```bash
 npm run build
@@ -179,23 +186,32 @@ npm run build
 the certifier is not built: `dist/` is not in the repository, so after cloning, build the
 certifier first (below). For development, `npm run build -- --stale` builds the page from a
 certifier that no longer matches the sources; do not distribute such a page, since it does not
-correspond to the source code it names. The page carries the license
-texts; they are shown by "Licenses" in the "…" menu. The version number shown comes from
-`package.json`.
+correspond to the source code it names. `dist/certify.sources` also records the Emscripten version
+(a comment line, not compared). The page carries the license texts; they are shown by "Licenses"
+in the "…" menu. The version number shown comes from `package.json`.
 
 The application is tested in Chromium and WebKit. The solid view needs WebGL and the proofs need
 WebAssembly; without them, the rest still works.
 
 ## Building the certifier for WebAssembly
 
-Requirements: Emscripten (tested with 6.0.8 from Homebrew, which reports itself as 6.0.8-git), and the following release archives in
-`third_party/src/`, checked against `wasm/SHA256SUMS`:
+Requirements: Emscripten (tested with 6.0.8, the Homebrew build, whose `emcc --version` reports
+6.0.8-git); on the host, bash, a C compiler `cc` (GMP builds helper programs with it), `make`,
+`patch`, `tar` with xz support, `shasum` and `curl`. m4 is not needed: GMP's configure asks for it
+only for the assembly code, which the build disables. The official release archives of GMP, MPFR
+and FLINT go in `third_party/src/` and are checked against `wasm/SHA256SUMS`:
 
-| Archive | Official source |
-| --- | --- |
-| `gmp-6.3.0.tar.xz` | https://gmplib.org/ |
-| `mpfr-4.2.2.tar.xz` | https://www.mpfr.org/ |
-| `flint-3.6.0.tar.xz` | https://flintlib.org/ |
+```bash
+mkdir -p third_party/src
+cd third_party/src
+curl -fLO https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
+curl -fLO https://www.mpfr.org/mpfr-4.2.2/mpfr-4.2.2.tar.xz
+curl -fLO https://github.com/flintlib/flint/releases/download/v3.6.0/flint-3.6.0.tar.xz
+shasum -a 256 -c ../../wasm/SHA256SUMS
+cd ../..
+```
+
+Then
 
 ```bash
 bash wasm/build-deps.sh
@@ -213,19 +229,20 @@ the C++ sources from `cpp/`; the environment variable `ALEX` names another direc
 them from.
 
 A release that includes the built page or the WebAssembly files attaches the source of the
-libraries as well (LGPL v3). After `npm run build`,
+libraries and the license texts as well (LGPL v3). After `npm run build`,
 
 ```bash
 node tools/release-assets.mjs
 ```
 
-checks the three archives against `wasm/SHA256SUMS` and collects them, the FLINT patch, the page
-and the WebAssembly files in `release/v<version>/`, the files to attach to the release.
+checks the three archives against `wasm/SHA256SUMS` and collects them, the FLINT patch, the page,
+the WebAssembly files, `LICENSE`, `THIRD-PARTY-NOTICES.md` and the texts of `licenses/` (in a
+subdirectory `licenses/`) in `release/v<version>/`, the files to attach to the release.
 
 ## Building the certifier natively
 
-See [cpp/README.md](cpp/README.md) (CMake, a C++17 compiler, FLINT 3, GMP, MPFR and Node.js). The commands below
-assume the build directory `build/cpp`.
+See [cpp/README.md](cpp/README.md) (CMake, a C++17 compiler, FLINT 3, GMP, MPFR and Node.js).
+The commands below assume the build directory `build/cpp`.
 
 ## Tests
 
@@ -243,12 +260,16 @@ to `{surf, answer}`: the surface in the `.surf` format and the output of `alex_c
 for each `.surf` file given (the times in the output vary from run to run):
 
 ```bash
-c++ -O2 -std=c++17 -ffp-contract=off -DALEX_NATIVE_TEST '-DALEX_CERTIFY_SURF="cpp/tools/certify_surf.cpp"' \
-  -I. -Icpp/include -Icpp/src wasm/certify_wasm.cpp build/cpp/libalex.a -lflint -lmpfr -lgmp -o certify_native
-ALEX_TMP=/tmp/af-input.surf ./certify_native a.surf b.surf
+c++ -O2 -std=c++17 -ffp-contract=off -DALEX_NATIVE_TEST \
+  '-DALEX_CERTIFY_SURF="cpp/tools/certify_surf.cpp"' -I. -Icpp/include -Icpp/src \
+  wasm/certify_wasm.cpp build/cpp/libalex.a -lflint -lmpfr -lgmp -o build/certify_native
+ALEX_TMP=/tmp/af-input.surf build/certify_native a.surf b.surf
 ```
 
 (add `-I` and `-L` for the directories of FLINT, MPFR and GMP if the compiler does not find them).
+The answers for `square 0 1/3`, `tri 0 1/3` and `L 2 1/2` were made with `PROOF=field` in the
+environment, which asks for the proof in a number field where the page would use the interval
+proof, so that the tests cover both kinds of proof.
 
 The interface checks (51 items: drawing, moving, gluing, violations, changing k, folding,
 saving, response on a polygon of 118 edges, …) run in the browser. They overwrite the document
@@ -266,17 +287,17 @@ Further checks (long):
 node tools/compare-cpp.mjs build/cpp/certify_surf cpp/tests/golden/surf /tmp/af-compare
 ```
 
-compares the face structure that the application finds numerically with the exact results of
-the native `certify_surf` (optional further
-arguments, as for `check-prover.mjs`: the seconds per surface and a regular expression that
-selects surfaces by name);
+compares the face structure that the application finds numerically with the proved results of
+the native `certify_surf` (optional further arguments, as for `check-prover.mjs`: the seconds per
+surface and a regular expression that selects surfaces by name);
 
 ```bash
-node cpp/tests/golden/compare.mjs ./wrapper
+printf '#!/bin/sh\nexec node third_party/wasm64/bin/certify_surf.cjs "$@"\n' > build/wrapper
+chmod +x build/wrapper
+node cpp/tests/golden/compare.mjs build/wrapper
 ```
 
-compares the WebAssembly certifier with the stored certificates in `cpp/tests/golden`, where
-`wrapper` is an executable that runs `node third_party/wasm64/bin/certify_surf.cjs "$@"`
+compares the WebAssembly certifier with the stored certificates in `cpp/tests/golden`
 (`wasm/build.sh` makes `third_party/wasm64/bin/certify_surf.cjs`);
 
 ```bash
@@ -291,8 +312,9 @@ and
 node tools/check-certificate.mjs --controls /tmp/af-prover/certificates/*.json
 ```
 
-re-checks the interval certificates (those with `interval_proof`) independently, with exact rational arithmetic in Node.js
-alone (no other modules) (`--controls` also checks that altered certificates are rejected).
+re-checks the interval certificates (those with `interval_proof`) independently, with exact
+rational arithmetic in Node.js alone (no other modules) (`--controls` also checks that altered
+certificates are rejected).
 
 ## Known limitations
 

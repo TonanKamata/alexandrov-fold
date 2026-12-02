@@ -1,0 +1,7 @@
+# Pull requests that update the actions of .github/workflows (pinned by commit SHA).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

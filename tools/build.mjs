@@ -137,10 +137,13 @@ export function bundle(entry, read) {
 
 // Compare the files with dist/certify.sources (wasm/build.sh): the list of what is wrong. Every
 // file the certifier was built from has to be present and unchanged, so that the page corresponds
-// to the source code it names.
+// to the source code it names. Lines starting with '#' (the toolchain, i.e. the first line of
+// emcc --version) are a record only and are skipped on purpose: building the page does not need
+// Emscripten, and the checksums of dist/certify.* already tie the page to the files that were built.
 export function staleness(list, root, alex) {
   const wrong = [];
   for (const line of list.trim().split('\n')) {
+    if (line.startsWith('#')) continue;
     const [, sum, f] = /^([0-9a-f]{64}) [ *](.+)$/.exec(line) || [];
     if (!f) { wrong.push('unreadable line: ' + line); continue; }
     const file = f.startsWith('cpp/') ? join(alex, f.slice(4)) : join(root, f);

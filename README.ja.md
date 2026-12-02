@@ -1,6 +1,6 @@
 # alexandrov-fold
 
-多角形を描き、辺を貼り合わせると、Alexandrov の定理の条件を調べ、条件を満たせば対応する凸多面体の辺を求めて、折る様子を見せるブラウザのアプリです。計算は全てブラウザの中で行い、通信はしません。
+多角形を描き、辺を貼り合わせると、Alexandrov の定理の条件を厳密に調べ、条件を満たせば対応する凸多面体の辺を数値で求め、その辺を証明器（区間演算か、数体での厳密な計算による）で証明することを試み、折る様子を見せるブラウザのアプリです。計算は全てブラウザの中で行い、通信はしません。
 
 この repository には次の二つが入っています。
 
@@ -8,6 +8,8 @@
 - 証明器（`cpp/`）：FLINT の上に作った C++ の実装で、数値計算の候補から、辺が Alexandrov の多面体の辺であることの証明を作ります。アプリはこれを WebAssembly（`wasm/`）として動かします。手元でコマンドラインの道具としてビルドし、テストを走らせることもできます。
 
 English: [README.md](README.md)
+
+作者：Tonan Kamata。このソフトウェアを引用するときは [CITATION.cff](CITATION.cff) の情報を使ってください（GitHub では「Cite this repository」として表示されます）：alexandrov-fold, version 1.1.0, https://github.com/TonanKamata/alexandrov-fold
 
 ## 入力
 
@@ -81,8 +83,8 @@ PDF と SVG の暫定の辺は琥珀色になります。
 
 ## 対象と計算量
 
-- **対象.** 「入力」の形で貼り合わせた球面について、Alexandrov の定理の凸多面体（組合せ型と辺の長さの二乗）を、計算機による証明付きで求めます。
-- **計算量.** 辺の長さが有理数のとき、この問題が 2^O(k)·poly(n, b) 回のビット演算で厳密に解けることを、公開予定の論文で示します。ここで n は多角形の頂点の数、b は入力の数のビット長で、k を固定すれば多項式時間です。
+- **対象.** 「入力」の形で貼り合わせた球面について、Alexandrov の定理の凸多面体（組合せ型と辺の長さの二乗）を数値で求め、証明器が成功したときは計算機による証明を付けます。
+- **計算量.** 辺の長さが有理数のとき、この問題が 2^O(k)·poly(n, b) 回のビット演算で厳密に解けることを、作者が準備中の論文で証明しています。ここで n は多角形の頂点の数、b は入力の数のビット長で、k を固定すれば多項式時間です。この結果はここで確立されたものではなく、論文が読めるようになったら文献を加えます。この repository の内容は、この結果に依存しません。
 - **実装との関係.** 証明器はこのアルゴリズムを実装したものではなく、上の 3 の手順で数値計算の候補を証明します。計算時間の保証はなく、時間内に終わらないときは判定できなかったと答えます。証明していない結果を確定として出すことはありません。
 
 ## 動かし方
@@ -99,19 +101,25 @@ node tools/serve.mjs
 npm run build
 ```
 
-`wasm/build.sh` は、証明器の元になった全てのファイルの SHA-256 を `dist/certify.sources` に書きます。`npm run build` は、そのどれかが変わっているか無いとき、また証明器が作られていないときは止まります。`dist/` は git の外なので、clone した後は先に下の「証明器の作り方」で証明器を作ります。開発中は `npm run build -- --stale` で、ソースと合わなくなった証明器のままページを作れます。そのページは記載したソースと対応しないので、配らないでください。ページはライセンスの文書を持ち、「…」の「ライセンス」で表示します。
+`wasm/build.sh` は、証明器の元になった全てのファイルの SHA-256 を `dist/certify.sources` に書きます。`npm run build` は、そのどれかが変わっているか無いとき、また証明器が作られていないときは止まります。`dist/` は git の外なので、clone した後は先に下の「証明器の作り方」で証明器を作ります。開発中は `npm run build -- --stale` で、ソースと合わなくなった証明器のままページを作れます。そのページは記載したソースと対応しないので、配らないでください。`dist/certify.sources` には Emscripten の版も記録します（注釈の行で、照合はしません）。ページはライセンスの文書を持ち、「…」の「ライセンス」で表示します。
 
 動作は Chromium と WebKit（Safari のエンジン）で確かめています。立体の表示には WebGL、証明には WebAssembly が要り、無ければそれ以外だけが動きます。
 
 ## 証明器の作り方
 
-Emscripten（Homebrew の 6.0.8 で確認。版は 6.0.8-git と表示されます）と、`third_party/src/` に置いた次の三つのソース（`wasm/SHA256SUMS` で照合、git の外）を使います。
+Emscripten（Homebrew で入れた 6.0.8 で確認。`emcc --version` では 6.0.8-git と表示されます）と、手元の計算機の bash、C コンパイラ `cc`（GMP が補助のプログラムを作るのに使います）、`make`、`patch`、xz を扱える `tar`、`shasum`、`curl` を使います。m4 は要りません（GMP の configure が m4 を求めるのはアセンブリのコードを使うときだけで、このビルドではアセンブリを使いません）。GMP・MPFR・FLINT の公式のリリースのアーカイブを `third_party/src/` に置き（git の外）、`wasm/SHA256SUMS` で照合します：
 
-| ソース | 公式の配布元 |
-| --- | --- |
-| `gmp-6.3.0.tar.xz` | https://gmplib.org/ |
-| `mpfr-4.2.2.tar.xz` | https://www.mpfr.org/ |
-| `flint-3.6.0.tar.xz` | https://flintlib.org/ |
+```bash
+mkdir -p third_party/src
+cd third_party/src
+curl -fLO https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
+curl -fLO https://www.mpfr.org/mpfr-4.2.2/mpfr-4.2.2.tar.xz
+curl -fLO https://github.com/flintlib/flint/releases/download/v3.6.0/flint-3.6.0.tar.xz
+shasum -a 256 -c ../../wasm/SHA256SUMS
+cd ../..
+```
+
+続けて
 
 ```bash
 bash wasm/build-deps.sh
@@ -125,13 +133,13 @@ bash wasm/build.sh
 
 FLINT には WebAssembly のための修正を当てます（計算は変わりません。詳しくは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。`wasm/build.sh` と `npm run build` は C++ のソースを `cpp/` から読みます。環境変数 `ALEX` で別のディレクトリを指定できます。
 
-作ったページや WebAssembly のファイルを含むリリースには、ライブラリのソースも添えます（LGPL v3）。`npm run build` のあとに
+作ったページや WebAssembly のファイルを含むリリースには、ライブラリのソースとライセンスの文書も添えます（LGPL v3）。`npm run build` のあとに
 
 ```bash
 node tools/release-assets.mjs
 ```
 
-を実行すると、三つのアーカイブを `wasm/SHA256SUMS` で確かめ、それらと FLINT への修正、ページ、WebAssembly のファイルを、リリースに添えるファイルとして `release/v<版>/` に集めます。
+を実行すると、三つのアーカイブを `wasm/SHA256SUMS` で確かめ、それらと FLINT への修正、ページ、WebAssembly のファイル、`LICENSE`、`THIRD-PARTY-NOTICES.md`、`licenses/` の文書（下の階層 `licenses/` に入れます）を、リリースに添えるファイルとして `release/v<版>/` に集めます。
 
 ## 証明器を手元でビルドする
 
@@ -148,12 +156,14 @@ npm test
 `npm test` が照合に使う証明器の答え `tests/data/answers.json` は、名前から `{surf, answer}` への対応です。`surf` は `.surf` 形式の曲面、`answer` はその曲面に対する `wasm/certify_wasm.cpp` の `alex_certify` の出力（制限 300 秒）です。同じファイルをネイティブにビルドすると、与えた `.surf` ファイルごとにこの出力を表示します（出力の中の時間は実行ごとに変わります）：
 
 ```bash
-c++ -O2 -std=c++17 -ffp-contract=off -DALEX_NATIVE_TEST '-DALEX_CERTIFY_SURF="cpp/tools/certify_surf.cpp"' \
-  -I. -Icpp/include -Icpp/src wasm/certify_wasm.cpp build/cpp/libalex.a -lflint -lmpfr -lgmp -o certify_native
-ALEX_TMP=/tmp/af-input.surf ./certify_native a.surf b.surf
+c++ -O2 -std=c++17 -ffp-contract=off -DALEX_NATIVE_TEST \
+  '-DALEX_CERTIFY_SURF="cpp/tools/certify_surf.cpp"' -I. -Icpp/include -Icpp/src \
+  wasm/certify_wasm.cpp build/cpp/libalex.a -lflint -lmpfr -lgmp -o build/certify_native
+ALEX_TMP=/tmp/af-input.surf build/certify_native a.surf b.surf
 ```
 
 （コンパイラが FLINT・MPFR・GMP を見つけないときは、その場所を `-I` と `-L` で足します。）
+`square 0 1/3`、`tri 0 1/3`、`L 2 1/2` の答えは、環境変数 `PROOF=field` を付けて作りました。ページなら区間演算で証明するところを数体での証明にする指定で、試験が両方の証明を扱うようにするためです。
 
 画面の操作（描く、動かす、貼る、違反、k の変更、折る、保存、118 辺の多角形での応答、など 51 項目）は、ブラウザで確かめます。ページが保存している図形（開いたアドレスごとに保存されます）を書き換えるので、別の port でもう一つサーバを `node tools/serve.mjs 8792` と起動し、http://127.0.0.1:8792/#test を開いて、開発者ツールのコンソールで次を実行します：
 
@@ -161,16 +171,18 @@ ALEX_TMP=/tmp/af-input.surf ./certify_native a.surf b.surf
 (await import('/tools/check-ui.js')).run()
 ```
 
-アプリが数値で求めた面の構造と、C++ 版の `certify_surf` の厳密な結果との照合（時間がかかります。下の `check-prover.mjs` と同じく、曲面ごとの制限の秒数と、曲面の名前を選ぶ正規表現を後ろに足せます）：
+アプリが数値で求めた面の構造と、C++ 版の `certify_surf` の証明された結果との照合（時間がかかります。下の `check-prover.mjs` と同じく、曲面ごとの制限の秒数と、曲面の名前を選ぶ正規表現を後ろに足せます）：
 
 ```bash
 node tools/compare-cpp.mjs build/cpp/certify_surf cpp/tests/golden/surf /tmp/af-compare
 ```
 
-WebAssembly 版の証明器と、`cpp/tests/golden` の正解記録との照合（長くかかります。`wrapper` は `node third_party/wasm64/bin/certify_surf.cjs "$@"` を呼ぶ実行ファイルで、先に作っておきます。`third_party/wasm64/bin/certify_surf.cjs` は `wasm/build.sh` が作ります）：
+WebAssembly 版の証明器と、`cpp/tests/golden` の正解記録との照合（長くかかります。`build/wrapper` は `node third_party/wasm64/bin/certify_surf.cjs "$@"` を呼ぶ実行ファイルで、最初の二行で作ります。`third_party/wasm64/bin/certify_surf.cjs` は `wasm/build.sh` が作ります）：
 
 ```bash
-node cpp/tests/golden/compare.mjs ./wrapper
+printf '#!/bin/sh\nexec node third_party/wasm64/bin/certify_surf.cjs "$@"\n' > build/wrapper
+chmod +x build/wrapper
+node cpp/tests/golden/compare.mjs build/wrapper
 ```
 
 ページと同じ入口で証明し、証明から作った多面体を数値計算と比べる（曲面ごとの制限 20 秒、証明書は `/tmp/af-prover/certificates` に書き出す）：

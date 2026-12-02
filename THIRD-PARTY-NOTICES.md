@@ -44,7 +44,9 @@ repository that includes the built page or the WebAssembly files attaches the th
 archives (`gmp-6.3.0.tar.xz`, `mpfr-4.2.2.tar.xz`, `flint-3.6.0.tar.xz`) and the patch, so that
 the corresponding source stays available from the same place as the binaries;
 `node tools/release-assets.mjs` collects these files, after checking them against
-`wasm/SHA256SUMS`, together with the built page and the WebAssembly files. To use a modified
+`wasm/SHA256SUMS`, together with the built page, the WebAssembly files, `LICENSE`, this file
+and the license texts of `licenses/` (in a subdirectory `licenses/`), so that the WebAssembly
+files, which do not carry the texts themselves, are always accompanied by them. To use a modified
 version of GMP, MPFR or FLINT, put its archive in `third_party/src/`, update `wasm/SHA256SUMS`
 (and the version names in the scripts, if they change), and run `wasm/build-deps.sh`,
 `wasm/build.sh` and `npm run build`. When you redistribute the built page or the WebAssembly

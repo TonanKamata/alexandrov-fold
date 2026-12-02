@@ -15,6 +15,15 @@ find_library(MPFR_LIBRARY mpfr HINTS /opt/homebrew/lib /usr/local/lib)
 if(NOT FLINT_INCLUDE_DIR OR NOT FLINT_LIBRARY)
   message(FATAL_ERROR "FLINT (>= 3.0) not found")
 endif()
+# the major version, from the header found (FLINT 2 also defines __FLINT_VERSION)
+file(STRINGS ${FLINT_INCLUDE_DIR}/flint/flint.h FLINT_VERSION_LINE
+     REGEX "^#define[ \t]+__FLINT_VERSION[ \t]+[0-9]+")
+string(REGEX REPLACE "^#define[ \t]+__FLINT_VERSION[ \t]+([0-9]+).*$" "\\1" FLINT_VERSION_MAJOR
+       "${FLINT_VERSION_LINE}")
+if(NOT FLINT_VERSION_MAJOR MATCHES "^[0-9]+$" OR FLINT_VERSION_MAJOR LESS 3)
+  message(FATAL_ERROR "FLINT (>= 3.0) not found: ${FLINT_INCLUDE_DIR}/flint/flint.h "
+                      "has the major version '${FLINT_VERSION_MAJOR}'")
+endif()
 if(NOT GMP_INCLUDE_DIR OR NOT GMP_LIBRARY OR NOT MPFR_LIBRARY)
   message(FATAL_ERROR "GMP or MPFR not found")
 endif()

@@ -95,6 +95,7 @@ test('the files the certifier was made from are compared', t => {
   const list = Object.entries(files).map(([f, s]) => `${sum(s)}  ${f}\n`).join('');
   const look = (l = list, alex = path.join(dir, 'cpp')) => staleness(l, dir, alex).length;
   assert.equal(look(), 0);
+  assert.equal(look('# toolchain: emcc 0.0.0\n' + list), 0);
   assert.equal(look(list, path.join(dir, 'none')), 2);
   assert.equal(look(list.slice(list.indexOf('\n') + 1)), 1);
   fs.writeFileSync(path.join(dir, 'cpp/src/x.cpp'), 'y');
