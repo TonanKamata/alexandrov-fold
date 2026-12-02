@@ -1,10 +1,4 @@
-cff-version: 1.2.1
-date-released: 2026-12-02
-doi: 10.5281/zenodo.24748153
-identifiers:
-  - type: doi
-    value: 10.5281/zenodo.24748153
-    description: The concept DOI on Zenodo, which refers to all versions.
+cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata from this file."
 title: alexandrov-fold
 abstract: >-
@@ -14,6 +8,12 @@ type: software
 authors:
   - family-names: Kamata
     given-names: Tonan
-version: 1.2.0
+version: 1.2.1
+date-released: 2026-12-02
+doi: 10.5281/zenodo.24748153
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24748153
+    description: The concept DOI on Zenodo, which refers to all versions.
 license: MIT
 repository-code: "https://github.com/TonanKamata/alexandrov-fold"
