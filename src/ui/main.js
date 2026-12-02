@@ -7,6 +7,7 @@ import * as S from '../shape.js';
 import { app, c2, t, toast, ui, view } from './app.js';
 import { searchRest } from './completion.js';
 import { readDoc, refresh, setDoc } from './document.js';
+import { textOfLink } from '../link.js';
 import { $, store } from './dom.js';
 import { fitView, fold3 } from './folding.js';
 import { segPts, toScr, toWorld } from './geometry.js';
@@ -86,6 +87,18 @@ if (!opened) refresh(EXAMPLES.cross_cube());
 language();
 fitView();
 if (kept && !opened) toast(t('badStored'));
+// A document in the address (#doc=..., see link.js) opens over the kept one, which stays one undo away.
+async function openLinked() {
+  try {
+    const text = await textOfLink(location.hash);
+    if (text === null) return;
+    setDoc(readDoc(text));
+    fitView();
+  } catch (e) { console.error(e); toast(t('badLink')); }
+  history.replaceState(null, '', location.pathname + location.search);   // a reload keeps the edits
+}
+openLinked();
+addEventListener('hashchange', openLinked);
 if (location.hash === '#test') {                   // for tools/check-ui.js
   const parts = { app, editMarks, setTool, fold3, view, toScr, toWorld, segPts, cornerAt, corners, pills, rotHandle, arcOf, setDoc,
     EXAMPLES, M, S, Field, fitView, floats: () => app.floats };

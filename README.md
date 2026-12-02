@@ -120,6 +120,10 @@ been found.
 
 Provisional edges are amber in PDF and SVG.
 
+### Passing a document in the address
+
+If the address of the page ends with `#doc=` and a document (JSON), the page reads that document when it opens. The string is the JSON compressed with deflate-raw and written in base64url; `linkOf` in `src/link.js` makes it. The part after `#` is not sent to any server, so a page opened as a file can receive it too. The document is removed from the address after it is read, so a reload keeps the edits. Another page, such as an atlas of nets, can use this to open a gluing.
+
 ## What is checked and shown
 
 1. **Conditions.** All edges glued, the angle sum around every point at most 2π, the surface a
@@ -380,6 +384,7 @@ FLINT and the Emscripten runtime).
 | `src/fold.js` | the folding motion |
 | `src/export.js` | saved drawings (PDF, SVG) and data of the solid and the folds (STL, OBJ, FOLD) |
 | `src/examples.js` | the examples |
+| `src/link.js` | a document passed in the address as `#doc=` |
 | `src/licenses.js` | the files of the licenses that the page shows and carries |
 | `src/ui/main.js`, `app.js`, `document.js` | start of the page, state shared by the interface, changes to the document and undo |
 | `src/ui/pointer.js`, `pick.js`, `keyboard.js` | pointer and keyboard input |

@@ -73,6 +73,10 @@ English: [README.md](README.md)
 
 PDF と SVG の暫定の辺は琥珀色になります。
 
+### アドレスで文書を渡す
+
+ページのアドレスの末尾に `#doc=` と文書（JSON）を付けると、開いたときにその文書を読み込みます。付ける文字列は JSON を deflate-raw で縮めて base64url にしたもので、`src/link.js` の `linkOf` が作ります。`#` の後ろはサーバへ送られないので、ファイルとして開いたページにも渡せます。読み込んだ後はアドレスから外すので、再読み込みしても編集は消えません。展開図の図鑑など別のページから、貼り合わせを開くのに使います。
+
 ## 調べることと表示
 
 1. 条件：全ての辺が貼られている、各点のまわりの角度の和が 2π 以下、球面になる、全体がつながる。厳密な計算で判定し、成り立たないものは図の上に赤で示します（角度の和が 2π を超える点とその値、種数を生む貼り合わせ、つながっていない部分の塗り分け）。押すと理由が一行で出ます。
@@ -223,6 +227,7 @@ node tools/check-certificate.mjs --controls /tmp/af-prover/certificates/*.json
 | `src/fold.js` | 折る動き |
 | `src/export.js` | 保存する図（PDF、SVG）と立体・折り目のデータ（STL、OBJ、FOLD） |
 | `src/examples.js` | 手本 |
+| `src/link.js` | アドレスの `#doc=` で渡す文書 |
 | `src/licenses.js` | 画面が表示し、ページが持つライセンスのファイルの一覧 |
 | `src/ui/main.js`, `app.js`, `document.js` | 画面の始まり、画面全体で共有する状態、文書の変更とやり直し |
 | `src/ui/pointer.js`, `pick.js`, `keyboard.js` | ポインタとキーの操作 |
