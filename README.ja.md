@@ -9,7 +9,7 @@
 
 English: [README.md](README.md)
 
-作者：Tonan Kamata。このソフトウェアを引用するときは [CITATION.cff](CITATION.cff) の情報を使ってください（GitHub では「Cite this repository」として表示されます）：alexandrov-fold, version 1.1.0, https://github.com/TonanKamata/alexandrov-fold
+作者：Tonan Kamata。このソフトウェアを引用するときは [CITATION.cff](CITATION.cff) の情報を使ってください（GitHub では「Cite this repository」として表示されます）：alexandrov-fold, version 1.2.0, https://github.com/TonanKamata/alexandrov-fold
 
 ## 入力
 

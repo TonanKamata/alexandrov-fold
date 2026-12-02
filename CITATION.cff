@@ -8,6 +8,6 @@ type: software
 authors:
   - family-names: Kamata
     given-names: Tonan
-version: 1.1.0
+version: 1.2.0
 license: MIT
 repository-code: "https://github.com/TonanKamata/alexandrov-fold"
