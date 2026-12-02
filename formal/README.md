@@ -1,10 +1,12 @@
 # Lean formalization of the counting bound
 
-The algorithm behind the complexity claim in the main README (see "Scope and complexity") takes
+The algorithm behind the complexity claim in the main README (see
+[Scope and complexity](../README.md#scope-and-complexity), where k, n and b are defined) takes
 the edges of the polyhedron from a set of shortest arcs between the cone points of the glued
 surface, and searches over the crossing-free subsets of these arcs. Its running time is
 2^O(k)·poly(n, b) because the number of these subsets is at most 2^O(k). This directory
-proves that bound in Lean 4 with Mathlib, from stated hypotheses on the arcs. The rest of the
+proves this bound on the number of subsets (not the running time) in Lean 4 with Mathlib, from
+stated hypotheses on the arcs and the cone points. The rest of the
 argument is in the paper, which is to be published.
 
 ## What is proved
@@ -22,7 +24,7 @@ From these hypotheses alone:
 
 | Statement | Lean name | File |
 | --- | --- | --- |
-| If m > 0 and \|W\| ≥ 4m, then \|W\|³ ≤ 32m² · (number of ordered pairs of crossing arcs of W), that is, cr(W) ≥ \|W\|³ / (64m²) | `ArcSystem.crossing_lemma` | `CrossingFree.lean` |
+| If m > 0 and \|W\| ≥ 4m, then \|W\|³ ≤ 32m² · (number of ordered pairs of crossing arcs of W), that is, cr(W) ≥ \|W\|³ / (64m²), where cr(W) is the number of unordered pairs of crossing arcs of W | `ArcSystem.crossing_lemma` | `CrossingFree.lean` |
 | Every finite set W of arcs has at most 2^(64m) crossing-free subsets (the empty set included) | `ArcSystem.ind_le` | `Count.lean` |
 | If the cone points have curvatures (2k − j_v)·π/k with 0 ≤ j_v < 2k, summing to 4π, there are at most 4k of them | `cone_count_le` | `ConeCount.lean` |
 | Under the same condition on the curvatures, every finite set of arcs has at most 2^(256k) crossing-free subsets | `ArcSystem.ind_le_of_curvature` | `Count.lean` |

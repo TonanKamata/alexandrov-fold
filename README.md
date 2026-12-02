@@ -8,10 +8,12 @@ in the browser, without any network access.
 
 This repository contains
 
-- the browser application (`index.html`, `src/`), and
+- the browser application (`index.html`, `src/`),
 - the certifier (`cpp/`): a C++ implementation, built on FLINT, that turns a numerical candidate
   into a proof that the edges are those of the Alexandrov polyhedron. The application runs it as
-  WebAssembly (`wasm/`); it also builds natively as a command line tool with its tests.
+  WebAssembly (`wasm/`); it also builds natively as a command line tool with its tests, and
+- a Lean formalization (`formal/`) of the counting bound on which the complexity claim below
+  rests.
 
 Japanese: [README.ja.md](README.ja.md).
 
@@ -168,15 +170,19 @@ Provisional edges are amber in PDF and SVG.
   output. The bound is polynomial for fixed k.
 - **Formalized part of the complexity claim.** The algorithm searches over the crossing-free
   subsets of a set of shortest arcs between the cone points, and its running time is
-  2^O(k)·poly(n, b) because there are at most 2^O(k) of them. This bound is proved in Lean 4
-  with Mathlib, in [formal/](formal/README.md), under the following conditions on the arcs and
-  the cone points: each arc joins two distinct cone points; crossing arcs have no end point in
-  common; a set of arcs no two of which cross has at most three times as many arcs as end
-  points; and the curvatures at the cone points are positive multiples of π/k summing to 4π.
+  2^O(k)·poly(n, b) because there are at most 2^O(k) of them. This bound on the number of
+  crossing-free subsets (not the running time) is proved in Lean 4 with Mathlib, in
+  [formal/](formal/README.md), under the following conditions on the arcs and the cone points:
+  each arc joins two distinct cone points; crossing is a symmetric relation; crossing arcs have
+  no end point in common; a set of arcs no two of which cross has at most three times as many
+  arcs as end points; and the curvatures at the cone points are positive integer multiples of
+  π/k, at most 2π, summing to 4π.
   Under these conditions there are at most 2^(64m) crossing-free subsets, where m is the number
   of cone points, and at most 4k cone points, hence at most 2^(256k) subsets. That the shortest
-  arcs of the glued surface satisfy these conditions, the exact test of each candidate and the
-  bit complexity are proved in the paper and are not formalized. The reference will be added
+  arcs of the glued surface satisfy these conditions, that the search visits at most as many
+  candidates as there are crossing-free subsets, the exact test of each candidate and the bit
+  complexity are proved in the paper and are not formalized; so the complexity claim itself is
+  not formalized. The reference will be added
   when the paper is available. The application does not depend on this claim.
 - **Relation to the implementation.** The certifier does not implement that algorithm: it proves
   the numerical candidate as in step 3 above. It has no running-time guarantee; when it runs out
