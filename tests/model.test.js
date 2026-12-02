@@ -224,6 +224,25 @@ test('a file that the page could not have written is refused', () => {
   assert.throws(() => M.fromJSON(d));
   assert.ok(performance.now() - t0 < 5000);
 });
+test('a file with too many edges or gluings is refused at once, and says so', () => {
+  const good = () => JSON.parse(JSON.stringify(M.toJSON(EXAMPLES.ell())));
+  for (const make of Object.values(EXAMPLES)) {     // the examples are far below the limit
+    const j = M.toJSON(make());
+    assert.ok(j.polygons.reduce((n, p) => n + p.dirs.length, 0) * 10 < M.MAX_EDGES && j.gluings.length * 10 < M.MAX_EDGES);
+  }
+  const many = M.MAX_EDGES + 1, cases = {
+    edges: d => { d.polygons[0].dirs = Array(many).fill(0); d.polygons[0].lengths = Array(many).fill('1'); },
+    spread: d => { for (let i = 0; i < 3; i++) d.polygons.push({ ...d.polygons[0], id: 'Q' + i, dirs: Array(3400).fill(0) }); },
+    gluings: d => { d.gluings = Array(many).fill(d.gluings[0]); },
+  };
+  for (const [name, f] of Object.entries(cases)) {
+    const d = good(), t0 = performance.now();
+    f(d);
+    assert.throws(() => M.fromJSON(d), e => e.tooLarge === M.MAX_EDGES, name);
+    assert.ok(performance.now() - t0 < 1000, name);
+  }
+  assert.equal(M.fromJSON(good()).tooLarge, undefined);
+});
 
 test('polygons are told apart exactly, also with huge and with nearly equal lengths', () => {
   const F = F2, big = F.parse('1' + '0'.repeat(8)), e = F.parse('1/' + '1' + '0'.repeat(8));

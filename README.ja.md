@@ -68,7 +68,7 @@ English: [README.md](README.md)
 | 折り目付き展開図 | PDF、SVG、FOLD | 切る線は実線、折り目（外側から見て全て山）は一点鎖線。平面上で重なっている貼り合わせは切らずに折り目とする。FOLD は折り上がりの座標も持つ |
 | 接着図 | PDF、SVG | 貼り合わせる辺の組を、同じ文字と向きの矢印で示す |
 | 完成形 | PDF、SVG、PNG、STL、OBJ | 立体を今の向きから見た図と、立体の形。平たい二重の多角形には STL と OBJ がない |
-| データ | JSON、証明書 | 読み込みで開き直せる文書と、確定のときの証明書 |
+| データ | JSON、証明書 | 読み込みで開き直せる文書（多角形の辺が 10000 を超えるか、貼り合わせが 10000 を超えるファイルは開きません）と、確定のときの証明書 |
 
 PDF と SVG の暫定の辺は琥珀色になります。
 
@@ -76,15 +76,15 @@ PDF と SVG の暫定の辺は琥珀色になります。
 
 1. 条件：全ての辺が貼られている、各点のまわりの角度の和が 2π 以下、球面になる、全体がつながる。厳密な計算で判定し、成り立たないものは図の上に赤で示します（角度の和が 2π を超える点とその値、種数を生む貼り合わせ、つながっていない部分の塗り分け）。押すと理由が一行で出ます。
 2. 辺：条件を満たしたら、Bobenko–Izmestiev の変形を数値で解き、途中の辺の組を展開図の上と立体に描き続けます。得られた辺は浮動小数点による**暫定**の結果で、琥珀色で表示します。証明ではありません。
-3. 証明：辺の表示と並行して、裏で C++ 版の証明器（`cpp/`）（WebAssembly）が辺を証明します。面が全て三角形の多面体では、辺の長さの方程式の解の存在と凸性を区間演算で証明し、それ以外では、座標の入る数体を求めて厳密な計算で証明します。証明が付くと**確定**に変わり、辺が緑になり、証明書（JSON）を保存できます。10 分で終わらないときと、証明が付かないときは、暫定のまま理由を示します。表示する辺は、確定のあとは証明された辺です。平たく折れる曲面（二重に覆われた多角形）は、アプリ自身が厳密に判定して確定として表示します。
+3. 証明：辺の表示と並行して、裏で C++ 版の証明器（`cpp/`）（WebAssembly）が辺を証明します。証明器はまず、辺の長さの方程式の解の存在と凸性を区間演算で証明しようとします。この証明が付くのは、多面体の面が全て三角形のときだけです。付かないときは、座標の入る数体を求めて厳密な計算で証明します。証明が付くと**確定**に変わり、辺が緑になり、証明書（JSON）を保存できます。10 分で終わらないときと、証明が付かないときは、暫定のまま理由を示します。表示する辺は、確定のあとは証明された辺です。平たく折れる曲面（二重に覆われた多角形）は、アプリ自身が厳密に判定して確定として表示します。この場合の確定はこの判定だけに依り、証明書は確かめません。
 
-   この証明は計算機による証明で、次の正しさに依存します：証明器と FLINT、貼り合わせから三角形分割された曲面への変換、証明書を三角形分割に対応させてグラム行列式の評価から辺を求めるページ側の確認（`src/certify.js` の `confirmed`。対応は辺の長さを浮動小数点で相対誤差 10⁻⁹ まで比べて取ります）、平たい曲面については厳密な判定 `flatRim`（`src/surface.js`）。区間演算の証明書は証明器とは別に確かめ直せます（下の `tools/check-certificate.mjs`）。数体での厳密な計算による証明書、貼り合わせからの変換、平たい曲面の判定は、確かめ直す手段を用意していません。
+   この証明は計算機による証明で、次の正しさに依存します：証明器とその土台のライブラリ（FLINT・GMP・MPFR、Emscripten の C・C++ ライブラリ）、貼り合わせから三角形分割された曲面への変換、証明書を三角形分割に対応させてグラム行列式の評価から辺を求めるページ側の確認（`src/certify.js` の `confirmed`。対応は、証明書に書かれた三角形をページ側の三角形と厳密に比べ、辺の長さを浮動小数点で相対誤差 10⁻⁹ まで比べて取ります）、平たい曲面については厳密な判定 `flatRim`（`src/surface.js`）。区間演算の証明書は証明器とは別に確かめ直せます（下の `tools/check-certificate.mjs`）。数体での厳密な計算による証明書、貼り合わせからの変換、平たい曲面の判定は、確かめ直す手段を用意していません。
 4. 折り：辺が求まると、下の帯につまみが出ます。押すと自動で折り、もう一度押すと開き、つまみを動かすと途中の形で止められます。帯の色は、違反が赤、計算中が縞、暫定が琥珀色、確定が緑です。途中の形では面どうしが交わることがあります。
 
 ## 対象と計算量
 
 - **対象.** 「入力」の形で貼り合わせた球面について、Alexandrov の定理の凸多面体（組合せ型と辺の長さの二乗）を数値で求め、証明器が成功したときは計算機による証明を付けます。
-- **計算量.** 辺の長さが有理数のとき、この問題が 2^O(k)·poly(n, b) 回のビット演算で厳密に解けることを、作者が準備中の論文で証明しています。ここで n は多角形の頂点の数、b は入力の数のビット長で、k を固定すれば多項式時間です。この結果はここで確立されたものではなく、論文が読めるようになったら文献を加えます。この repository の内容は、この結果に依存しません。
+- **計算量.** 作者は次の主張の証明を持っていますが、まだ発表も査読もされていません。角度が π/k の倍数で辺の長さが有理数の多角形について、多面体の組合せ型（貼り合わせた曲面の上の弧としての辺と、面を三角形に分ける対角線）と、それらの弧の長さの二乗を、2^O(k)·poly(n, b) 回のビット演算で厳密に計算できる。多面体が平たいときは、平たいと答える。ここで n は多角形の頂点の数（貼り合わせの端で辺を分ける点を含む）、b は入力の有理数（隣り合う頂点の間の長さ）のビット長です。多面体の頂点の座標は、この出力に含まれません。k を固定すれば多項式時間です。この主張はここで確立されたものではなく、論文が読めるようになったら文献を加えます。この repository の内容は、この主張に依存しません。
 - **実装との関係.** 証明器はこのアルゴリズムを実装したものではなく、上の 3 の手順で数値計算の候補を証明します。計算時間の保証はなく、時間内に終わらないときは判定できなかったと答えます。証明していない結果を確定として出すことはありません。
 
 ## 動かし方
@@ -95,7 +95,7 @@ PDF と SVG の暫定の辺は琥珀色になります。
 node tools/serve.mjs
 ```
 
-で http://127.0.0.1:8791/ を開きます（サーバはこのアドレスだけで待ち受けます）。証明には `dist/certify.cjs` と `dist/certify.wasm`（下の「証明器の作り方」）が要り、無いときは暫定の表示までです。一つのファイルで配る版は次で `dist/alexandrov-fold.html` に作ります（ダブルクリックで開けます）。版の番号は `package.json` から入ります。
+で http://127.0.0.1:8791/ を開きます（サーバはこのアドレスだけで待ち受け、宛先が `localhost`・`127.0.0.1`・`[::1]` とその port である要求だけに応え、このディレクトリの中のファイルだけを返します）。証明には `dist/certify.cjs` と `dist/certify.wasm`（下の「証明器の作り方」）が要り、無いときは暫定の表示までです。一つのファイルで配る版は次で `dist/alexandrov-fold.html` に作ります（ダブルクリックで開けます）。版の番号は `package.json` から入ります。
 
 ```bash
 npm run build
@@ -129,7 +129,7 @@ bash wasm/build-deps.sh
 bash wasm/build.sh
 ```
 
-前者が三つのライブラリを wasm64 用に作り（10 分ほど）、後者が証明器を作ります。証明の計算は `cpp/` のソースをそのまま使い、入出力だけを `wasm/certify_wasm.cpp` で包みます。
+前者が三つのライブラリを wasm64 用に作り（10 分ほど。このディレクトリのパスに空白があると作れません）、後者が証明器を作ります。証明の計算は `cpp/` のソースをそのまま使い、入出力だけを `wasm/certify_wasm.cpp` で包みます。
 
 FLINT には WebAssembly のための修正を当てます（計算は変わりません。詳しくは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。`wasm/build.sh` と `npm run build` は C++ のソースを `cpp/` から読みます。環境変数 `ALEX` で別のディレクトリを指定できます。
 
@@ -139,7 +139,7 @@ FLINT には WebAssembly のための修正を当てます（計算は変わり�
 node tools/release-assets.mjs
 ```
 
-を実行すると、三つのアーカイブを `wasm/SHA256SUMS` で確かめ、それらと FLINT への修正、ページ、WebAssembly のファイル、`LICENSE`、`THIRD-PARTY-NOTICES.md`、`licenses/` の文書（下の階層 `licenses/` に入れます）を、リリースに添えるファイルとして `release/v<版>/` に集めます。
+を実行すると、次の全てが成り立つときだけ先へ進みます：作業ツリーに変更がない、現在の commit にタグ `v<版>` が付いている、`CITATION.cff` とこの README の版が一致する、ページと WebAssembly のファイルがこのツリーのソースから `--stale` なしで作られている。そのうえで、三つのアーカイブを `wasm/SHA256SUMS` で確かめ、それらと FLINT への修正、ページ、WebAssembly のファイル、`LICENSE`、`THIRD-PARTY-NOTICES.md`、`licenses/` の文書（下の階層 `licenses/` に入れます）を、リリースに添えるファイルとして `release/v<版>/` に集めます。
 
 ## 証明器を手元でビルドする
 
@@ -162,7 +162,7 @@ c++ -O2 -std=c++17 -ffp-contract=off -DALEX_NATIVE_TEST \
 ALEX_TMP=/tmp/af-input.surf build/certify_native a.surf b.surf
 ```
 
-（コンパイラが FLINT・MPFR・GMP を見つけないときは、その場所を `-I` と `-L` で足します。）
+（コンパイラが FLINT・MPFR・GMP を見つけないときは、その場所を `-I` と `-L` で足します。macOS の Homebrew では `-I$(brew --prefix)/include -L$(brew --prefix)/lib` です。）
 `square 0 1/3`、`tri 0 1/3`、`L 2 1/2` の答えは、環境変数 `PROOF=field` を付けて作りました。ページなら区間演算で証明するところを数体での証明にする指定で、試験が両方の証明を扱うようにするためです。
 
 画面の操作（描く、動かす、貼る、違反、k の変更、折る、保存、118 辺の多角形での応答、など 51 項目）は、ブラウザで確かめます。ページが保存している図形（開いたアドレスごとに保存されます）を書き換えるので、別の port でもう一つサーバを `node tools/serve.mjs 8792` と起動し、http://127.0.0.1:8792/#test を開いて、開発者ツールのコンソールで次を実行します：
@@ -191,7 +191,7 @@ node cpp/tests/golden/compare.mjs build/wrapper
 node tools/check-prover.mjs dist/certify.cjs cpp/tests/golden/surf /tmp/af-prover 20
 ```
 
-区間演算による証明書（`interval_proof` を持つもの）を、証明器とは別に Node.js だけ（他のモジュールを読まない）の有理数の計算で確かめ直す（`--controls` は、値を変えた証明書が退けられることも確かめる）：
+区間演算による証明書（`interval_proof` を持つもの）を、証明器とは別に Node.js だけ（他のモジュールを読まない）の有理数の計算で確かめ直す（`--controls` は、値を変えた証明書がそれぞれ、変えた箇所に対応する理由で退けられることも確かめる）：
 
 ```bash
 node tools/check-certificate.mjs --controls /tmp/af-prover/certificates/*.json
@@ -243,11 +243,12 @@ node tools/check-certificate.mjs --controls /tmp/af-prover/certificates/*.json
 関連する文献：
 
 - D. Kane, G. N. Price, E. D. Demaine, A pseudopolynomial algorithm for Alexandrov's theorem, WADS 2009, LNCS 5664, 435–446, arXiv:0812.5030
-- E. D. Demaine, J. O'Rourke, *Geometric Folding Algorithms*, Cambridge University Press, 2007（多角形を貼り合わせて凸多面体にすること）
+- E. D. Demaine, J. O'Rourke, *Geometric Folding Algorithms*, Cambridge University Press, 2007（多角形を貼り合わせて凸多面体にすること。ラテン十字の折り方を含み、そのうち三つを例に入れています）
+- J. Mitani, R. Uehara, Polygons folding to plural incongruent orthogonal boxes, CCCG 2008（二つの直方体 1×1×5 と 1×2×3 に折れる多角形。例の多角形は、独自の乱択の探索で見つけたものです）
 - S. Sechelmann（TU Berlin）の Alexandrov Polyhedron Editor：Bobenko–Izmestiev の算法を対話的に動かす先行の実装（https://www3.math.tu-berlin.de/geometrie/ps/software.shtml ）
 
 証明器の文献は [cpp/README.md](cpp/README.md) にあります。
 
 ## ライセンス
 
-MIT License です（[LICENSE](LICENSE)）。WebAssembly 版の証明器には LGPL の GMP・MPFR・FLINT が静的に入っています。これらとその他の部品のライセンス、ライブラリのソースの入手と再リンクの手順、作ったファイルを配るときに一緒に配るもの（`LICENSE`、`THIRD-PARTY-NOTICES.md`、`licenses/`）は [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) にあります。
+MIT License です（[LICENSE](LICENSE)）。例やテストのデータなど、この repository で作ったデータも同じです。WebAssembly 版の証明器には LGPL の GMP・MPFR・FLINT が静的に入っています。これらとその他の部品のライセンス、ライブラリのソースの入手と再リンクの手順、作ったファイルを配るときに一緒に配るもの（`LICENSE`、`THIRD-PARTY-NOTICES.md`、`licenses/`）は [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) にあります。

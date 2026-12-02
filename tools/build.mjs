@@ -1,7 +1,8 @@
 // Bundle index.html and src/ into one file that works offline (file://).
 //   node tools/build.mjs [--stale] [out.html]        default: dist/alexandrov-fold.html
 // The version in package.json replaces __VERSION__ in the page and in the modules.
-// --stale: go on although the certifier was not made from the present files in wasm/.
+// --stale: go on although the certifier was not made from the present files in wasm/; the page
+// then carries STALE_MARK, and tools/release-assets.mjs refuses it.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -11,6 +12,7 @@ import vm from 'node:vm';
 import { LICENSE_FILES } from '../src/licenses.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+export const STALE_MARK = '<!-- built with --stale: not for a release -->';
 const ENTRY = 'src/ui/main.js';
 const name = f => '$' + f.replace(/^src\//, '').replace(/\.js$/, '').replace(/\W/g, '_');
 const at = (file, src, i) => `${file}:${src.slice(0, i).split('\n').length}`;
@@ -162,8 +164,9 @@ export function staleness(list, root, alex) {
 const REPO_URL = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).repository.url.replace(/\.git$/, '');
 function licenses(version) {
   const head = `alexandrov-fold ${version}\nSource code: ${REPO_URL}/tree/v${version}\n`
-    + 'The corresponding source of this page, including the build scripts and the patch of FLINT,\n'
-    + 'is in that repository (see THIRD-PARTY-NOTICES.md below).\n';
+    + 'The source of this page and of the certifier, with the build scripts, is in that tree\n'
+    + '(see THIRD-PARTY-NOTICES.md below).\n'
+    + `The archives of GMP, MPFR and FLINT and the patch are attached to the release: ${REPO_URL}/releases/tag/v${version}\n`;
   const parts = [head];
   for (const f of LICENSE_FILES) {
     const p = join(ROOT, f);
@@ -198,7 +201,7 @@ function main(argv) {
   if (/<\/?script|<!--/i.test(glue)) throw new Error('certify.cjs contains a script tag or the start of a comment');
   const zip = gzipSync(readFileSync(join(ROOT, 'dist/certify.wasm')), { level: 9 });
   zip[9] = 255;                                    // the operating system: not to appear in the file
-  let embedded = `<script type="text/plain" id="certify-js">\n${glue}\n</script>\n`
+  let embedded = (stale ? STALE_MARK + '\n' : '') + `<script type="text/plain" id="certify-js">\n${glue}\n</script>\n`
     + `<script type="text/plain" id="certify-wasm">${zip.toString('base64')}</script>\n`;
 
   embedded += licenses(version);

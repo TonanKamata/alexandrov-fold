@@ -22,10 +22,12 @@ flips, in exact rational arithmetic with rational bounds for pi, the cosines and
 By 4 every triangle is a face of the convex hull, and by 1 they are all of its faces: the
 boundary of the hull is the surface. The document in the file (the polygons and the gluing)
 is not compared with the surface, and the other kinds of certificates are not checked here.
---controls: alter every certificate in several ways as well; all of these have to be refused.
+--controls: alter every certificate in several ways as well; all of these have to be refused, each
+for the reason it was made for (an altered proof is put into the gauge again where that is needed
+to reach the check it is meant for).
 Node.js only: this file imports nothing from the page or the certifier. Exit status 0 if
 every file can be read and every one with an interval proof is confirmed (and, with
---controls, all altered certificates are refused).`;
+--controls, all altered certificates are refused for their reasons).`;
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -521,8 +523,71 @@ function check(cert) {
   return [nv, edges.length, triangles.length, bits, cert.flips.length];
 }
 
-// ---- negative controls: [name, altered certificate] ------------------------------------------
+// ---- negative controls: [name, altered certificate, the reason it has to be refused for] -------
 const copyOf = x => JSON.parse(JSON.stringify(x));
+const KRAWCZYK = /^Krawczyk: /, BOTH_SIDES = /^vertices on both sides$/;
+
+function isqrt(n) {                                  // floor(sqrt(n)), n >= 0
+  if (n < 2n) return n;
+  let x = 1n << BigInt(Math.ceil(bitLength(n) / 2));
+  for (;;) {
+    const y = (x + n / x) >> 1n;
+    if (y >= x) return x;
+    x = y;
+  }
+}
+// The points X (integers over 2^bits) moved by a rotation and a translation, and rounded, so that
+// they are in the gauge of the triangle [a, b, c]: x_a = 0, x_b on the first axis, x_c in the plane
+// of the first two. The rounding errors are a few units, far below the radius 2^(bits/2) of the box.
+function regauge(X, bits, [a, b, c]) {
+  const B = BigInt(bits);
+  const sub = (p, q) => p.map((x, i) => x - q[i]);
+  const dot = (p, q) => p.reduce((t, x, i) => t + x * q[i], 0n);
+  const unit = p => { const n = isqrt(dot(p, p)); return p.map(x => (x << B) / n); };
+  const e1 = unit(sub(X[b], X[a])), w = sub(X[c], X[a]), k = dot(w, e1);
+  const e2 = unit(sub(w, e1.map(x => (x * k) >> (2n * B))));
+  const e3 = [[1, 2], [2, 0], [0, 1]].map(([i, j]) => (e1[i] * e2[j] - e1[j] * e2[i]) >> B);
+  const Y = X.map(p => [e1, e2, e3].map(e => dot(sub(p, X[a]), e) >> B));
+  Y[a] = [0n, 0n, 0n];
+  Y[b][1] = Y[b][2] = 0n;
+  Y[c][2] = 0n;
+  return Y;
+}
+// Points in the gauge of the triangle gauge with the squared edge lengths of edges ([u, v, lower,
+// upper bound]), by Newton's method from X, the lengths moved to theirs in steps; null if that fails.
+function realize(nv, X, bits, edges, gauge) {
+  const B = BigInt(bits), [a, b, c] = gauge;
+  const fixed = new Set([[a, 0], [a, 1], [a, 2], [b, 1], [b, 2], [c, 2]].map(([v, i]) => `${v},${i}`)), cols = [];
+  for (let v = 0; v < nv; v++) for (let i = 0; i < 3; i++) if (!fixed.has(`${v},${i}`)) cols.push([v, i]);
+  if (cols.length !== edges.length) return null;
+  X = regauge(X, bits, gauge);
+  const sq = (u, v) => X[u].reduce((t, x, i) => t + (x - X[v][i]) ** 2n, 0n);            // over 2^(2 bits)
+  const goal = edges.map(([, , lo, hi]) => floorCeil(lo, hi, 2 * bits).reduce((x, y) => x + y) / 2n);
+  const start = edges.map(([u, v]) => sq(u, v)), STEPS = 8n;
+  for (let s = 1n; s <= STEPS; s++) {
+    const target = goal.map((g, k) => start[k] + ((g - start[k]) * s) / STEPS);
+    for (let it = 0, small = false; !small; it++) {
+      if (it === 30) return null;
+      const J = edges.map(([u, v]) => cols.map(([w, i]) => (w === u ? 2n : w === v ? -2n : 0n) * (X[u][i] - X[v][i])));
+      let Y;
+      try {
+        Y = inverse(J, bits);
+      } catch (e) {
+        if (e instanceof Refused) return null;
+        throw e;
+      }
+      const f = edges.map(([u, v], k) => sq(u, v) - target[k]);
+      small = true;
+      cols.forEach(([w, i], j) => {
+        const d = Y[j].reduce((t, y, k) => t + y * f[k], 0n) >> (2n * B);
+        X[w][i] -= d;
+        if (abs(d) > 4n) small = false;
+      });
+    }
+  }
+  return X;
+}
+const coordinatesOf = X => X.map(p => p.map(String));
 
 function* controls(cert) {
   const { bits, nv } = cert.interval_proof;
@@ -532,27 +597,39 @@ function* controls(cert) {
     for (const shift of [3n << BigInt(Math.floor(bits / 2)), 1n << BigInt(bits - 1)]) {
       const c = copyOf(cert), x = c.interval_proof.coordinates[v];
       x[i] = String(intOf(x[i]) + shift);
-      yield [`coordinate ${v} ${i}`, c];
+      yield [`coordinate ${v} ${i}`, c, KRAWCZYK];
     }
   }
-  let c = copyOf(cert);
-  const x = c.interval_proof.coordinates;
-  [x[0], x[x.length - 1]] = [x[x.length - 1], x[0]];
-  yield ['two vertices exchanged', c];
+  // the points of two vertices exchanged, then put into the gauge again: the lengths of the edges
+  // no longer fit. An exchange that keeps every length (to within 2^(-bits/4), far more than the
+  // box allows) is a symmetry of the polyhedron, and the points are again a proof; the first pair
+  // (in the order 0 and nv - 1, 0 and nv - 2, ..., 1 and nv - 1, ...) that is not one is taken.
+  const X0 = cert.interval_proof.coordinates.map(p => p.map(intOf)), near = 1n << BigInt(2 * bits - Math.floor(bits / 4));
+  const d2 = (P, u, v) => P[u].reduce((t, y, i) => t + (y - P[v][i]) ** 2n, 0n);
+  let c;
+  exchange: for (let u = 0; u < nv; u++) for (let w = nv - 1; w > u; w--) {
+    const X = X0.map(p => [...p]);
+    [X[u], X[w]] = [X[w], X[u]];
+    if (!cert.interval_proof.edges.some(([a, b]) => abs(d2(X, a, b) - d2(X0, a, b)) > near)) continue;
+    c = copyOf(cert);
+    c.interval_proof.coordinates = coordinatesOf(regauge(X, bits, c.interval_proof.triangles[0]));
+    yield [`two vertices exchanged (${u} ${w})`, c, KRAWCZYK];
+    break exchange;
+  }
   c = copyOf(cert);
   c.interval_proof.triangles[1].reverse();
-  yield ['a triangle turned over', c];
+  yield ['a triangle turned over', c, /^triangles$/];
   c = copyOf(cert);
   const l = c.interval_proof.edges[0][2];
   l[0] = Q.parse(l[0]).add(Q.of(1n, 10n ** 30n)).toString();
-  yield ['an edge length', c];
+  yield ['an edge length', c, /^squared edge lengths$/];
   c = copyOf(cert);
   c.edges.pop();
-  yield ['an edge left out', c];
+  yield ['an edge left out', c, /^edges of the polyhedron$/];
   if (cert.flips.length) {
     c = copyOf(cert);
     c.flips.pop();
-    yield ['the last flip left out', c];
+    yield ['the last flip left out', c, /^triangles$/];
   }
   // another position of one corner: the glued edges no longer fit
   c = copyOf(cert);
@@ -561,7 +638,7 @@ function* controls(cert) {
   w[0] = Q.parse(w[0]).add(Q.of(1n, 10n ** 30n)).toString();
   lines[at] = w.join(' ');
   c.surface = lines.join('\n');
-  yield ['a corner of the surface', c];
+  yield ['a corner of the surface', c, /^glued edges are not turned into each other by a root of unity$/];
 }
 
 // A vertex of degree 3 reflected in the plane of its neighbours: all lengths stay the same.
@@ -580,14 +657,23 @@ function* dented(cert) {
     const k = dot.mulInt(2n).div(n.reduce((s, x) => s.add(x.mul(x)), ZERO));
     const altered = copyOf(cert);
     altered.interval_proof.coordinates[v] = X[v].map((x, i) => String(roundHalfEven(x.sub(k.mul(n[i])))));
-    yield ['vertex of degree 3 reflected', altered];
+    // the reflected vertex may land on the plane of a face (in a dipyramid, on the other apex),
+    // and then the test of sides refuses it as undecided rather than as on both sides
+    yield ['vertex of degree 3 reflected', altered, /^(vertices on both sides|side undecided)$/];
     return;
   }
 }
 
-// The proof for the triangulation after one more flip: its polyhedron is not convex.
+// The proof for the triangulation after one more flip: its points, found by Newton's method from
+// those of the proof, are those of a polyhedron that is not convex (the convex one is unique, and
+// it has the edge that was flipped). The lengths of a flipped triangulation need not be those of
+// any points, or Newton's method may not find them (as for every flip of L 3 1/2); if no flip
+// gives points, the first flipped proof is given the points of the proof, put into its gauge, and
+// Krawczyk's test refuses them, as their lengths are not those of the edges.
 function* flippedEdge(cert) {
-  const nh = new Surface(cert.surface).tail.length;
+  const nh = new Surface(cert.surface).tail.length, { bits, nv } = cert.interval_proof;
+  const X0 = cert.interval_proof.coordinates.map(p => p.map(intOf));
+  let first = null;
   for (let h = 0; h < nh; h++) {
     const c = copyOf(cert), S = new Surface(c.surface);
     for (const g of c.flips) S.flip(g);
@@ -607,11 +693,25 @@ function* flippedEdge(cert) {
         ends.set(`${u},${v}`, [u, v, S.F.norm2(S.vec[g]).map(String)]);
       }
     }
+    // a flip that makes two edges with the same ends gives no triangulation of a polyhedron
+    // (every flip of a tetrahedron does): such a certificate is refused before any points are seen
+    if (2 * ends.size !== S.tail.length || p.triangles.some(t => new Set(t).size < 3)) continue;
     p.edges = [...ends.values()];
     c.edges = p.edges.map(([u, v]) => [u, v]);
-    yield [`one more flip (${h})`, c];
+    const lengths = p.edges.map(([u, v, l]) => [u, v, ...S.F.real(l.map(Q.parse))]);
+    const X = realize(nv, X0, bits, lengths, p.triangles[0]);
+    if (!X) {                                      // then try another edge
+      if (!first) {
+        p.coordinates = coordinatesOf(regauge(X0, bits, p.triangles[0]));
+        first = [`one more flip (${h}, no points)`, c, KRAWCZYK];
+      }
+      continue;
+    }
+    p.coordinates = coordinatesOf(X);
+    yield [`one more flip (${h})`, c, BOTH_SIDES];
     return;
   }
+  if (first) yield first;
 }
 
 function describe(e) {
@@ -646,13 +746,18 @@ export function main(argv) {
     }
     if (withControls) {
       try {
-        for (const [name, c] of [...controls(cert), ...dented(cert), ...flippedEdge(cert)]) {
+        for (const [name, c, reason] of [...controls(cert), ...dented(cert), ...flippedEdge(cert)]) {
           try {
             check(c);
             out(`${f} CONTROL ACCEPTED: ${name}`);
             bad++;
           } catch (e) {
             if (!(e instanceof Refused)) throw e;
+            if (!reason.test(e.message)) {
+              out(`${f} CONTROL REFUSED FOR ANOTHER REASON: ${name}: ${e.message}`);
+              bad++;
+              continue;
+            }
             altered++;
             const key = name.split(' (')[0].replace(/[0-9 ]+$/, '') + ': ' + e.message;
             why.set(key, (why.get(key) || 0) + 1);

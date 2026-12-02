@@ -380,12 +380,18 @@ export function toJSON(doc) {
 // relies on simple counterclockwise polygons, on gluings inside the edges that do not overlap, and on sane numbers.
 export const MAX_K = 60;
 const HUGE = 1e9;
+// At most this many edges of polygons and this many gluings (the examples have some hundred): more
+// would only make the page hang. The error carries the limit in tooLarge, for the message.
+export const MAX_EDGES = 10000;
 export function fromJSON(o) {
   const need = (c, what) => { if (!c) throw new Error('not a valid file: ' + what); };
   const index = (x, n) => Number.isInteger(x) && x >= 0 && x < n;
   need(o && o.format === 'alexandrov-fold' && o.version === 1, 'format');
   need(Number.isInteger(o.k) && o.k >= 2 && o.k <= MAX_K, 'k');
   need(Array.isArray(o.polygons) && Array.isArray(o.gluings), 'lists');
+  const count = o.polygons.reduce((n, p) => n + (Array.isArray(p?.dirs) ? p.dirs.length : 0), 0);
+  if (count > MAX_EDGES || o.gluings.length > MAX_EDGES)
+    throw Object.assign(new Error(`not a valid file: more than ${MAX_EDGES} edges or gluings`), { tooLarge: MAX_EDGES });
   const F = new Field(o.k);
   const num = (t, what) => {
     need(typeof t === 'string', what);

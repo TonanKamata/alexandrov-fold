@@ -5,6 +5,12 @@
 # unpacked and patched, and a library counts as built only after its installation.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
+# The configure scripts and makefiles of the libraries split CFLAGS and the prefix into words, so
+# a path with a space cannot reach them as one word (wasm/build.sh itself does not mind spaces).
+case $TP in *[[:space:]]*)
+  echo "$TP contains a space, which the configure scripts of GMP, MPFR and FLINT cannot take: build in a path without spaces" >&2
+  exit 1;;
+esac
 (cd "$TP/src" && shasum -a 256 --strict -c "$ROOT/wasm/SHA256SUMS")
 mkdir -p "$TP/build" "$PREFIX" "$EM_CACHE"
 

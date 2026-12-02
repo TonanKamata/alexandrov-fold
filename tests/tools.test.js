@@ -1,4 +1,4 @@
-// The scripts in tools/: the bundler, the exit codes of the checks, the development server.
+// The scripts in tools/: the bundler, the release, the exit codes of the checks, the development server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +9,8 @@ import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { bundle, codeOnly, staleness } from '../tools/build.mjs';
+import { bundle, codeOnly, staleness, STALE_MARK } from '../tools/build.mjs';
+import { LICENSE_FILES } from '../src/licenses.js';
 import { sameAngles } from '../tools/check-prover.mjs';
 import { verdict } from '../tools/compare-cpp.mjs';
 import { parseSurf } from '../tools/read-surf.mjs';
@@ -112,9 +113,96 @@ test('the page is built, twice the same', { skip: !built && 'the certifier is no
   assert.ok(a === b);
   assert.ok(a.includes('id="certify-wasm"') && !a.includes('__VERSION__') && !/src="src\//.test(a));
   assert.equal(a.match(/<script/g).length, a.match(/<\/script>/g).length);
+  assert.ok(a.includes(STALE_MARK));
+  if (!staleness(fs.readFileSync(path.join(ROOT, 'dist/certify.sources'), 'utf8'), ROOT, path.join(ROOT, 'cpp')).length) {
+    const fresh = path.join(dir, 'c.html'), r = spawnSync(process.execPath, [tool('build.mjs'), fresh],
+      { encoding: 'utf8', env: { ...process.env, ALEX: '' } });
+    assert.equal(r.status, 0, r.stderr);
+    const c = fs.readFileSync(fresh, 'utf8');
+    assert.ok(!c.includes(STALE_MARK) && c.replace(STALE_MARK + '\n', '') === c);
+    assert.equal(a.replace(STALE_MARK + '\n', ''), c);
+  }
   const bad = run('build.mjs', '--what');
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /^build: usage/);
+});
+
+// ---- release-assets.mjs, in a small tree of its own (a git working copy, as the public tree) ----
+test('release-assets: only a clean, tagged, fresh tree of the stated version', { timeout: 60000 }, t => {
+  const dir = scratch(t), root = path.join(dir, 'tree'), sum = s => createHash('sha256').update(s).digest('hex');
+  const put = (f, s) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), s); };
+  for (const f of ['tools/release-assets.mjs', 'tools/build.mjs', 'src/licenses.js', ...LICENSE_FILES])
+    put(f, fs.readFileSync(path.join(ROOT, f)));
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  put('package.json', JSON.stringify({ ...pkg, version: '9.9.9' }));
+  put('CITATION.cff', 'cff-version: 1.2.0\nversion: "9.9.9"\n');
+  put('README.md', 'alexandrov-fold, version 9.9.9, by someone\n');
+  put('.gitignore', 'dist/\nthird_party/\nrelease/\n');
+  const archives = ['gmp-0.tar.xz', 'mpfr-0.tar.xz', 'flint-0.tar.xz'];
+  for (const a of archives) put('third_party/src/' + a, a);
+  put('wasm/SHA256SUMS', archives.map(a => `${sum(a)}  ${a}\n`).join(''));
+  put('wasm/flint-0-x.patch', 'patch');
+  const sources = { 'wasm/certify_wasm.cpp': 'w', 'cpp/tools/certify_surf.cpp': 'c', 'dist/certify.cjs': 'js', 'dist/certify.wasm': 'wasm' };
+  for (const [f, s] of Object.entries(sources)) put(f, s);
+  put('dist/certify.sources', '# toolchain: emcc 0.0.0\n' + Object.entries(sources).map(([f, s]) => `${sum(s)}  ${f}\n`).join(''));
+  const page = 'x\nalexandrov-fold 9.9.9\nSource code\n';
+  put('dist/alexandrov-fold.html', page);
+  const git = (...a) => {
+    const r = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false',
+      '-c', 'core.hooksPath=/dev/null', ...a], { cwd: root, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+  };
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'release');
+  git('tag', 'v9.9.9');
+  const env = { ...process.env, ALEX: path.join(dir, 'nowhere') };
+  let n = 0;
+  const release = re => {
+    const out = path.join(dir, `out${n++}`);
+    const r = spawnSync(process.execPath, [path.join(root, 'tools/release-assets.mjs'), out], { encoding: 'utf8', env });
+    if (!re) {
+      assert.equal(r.status, 0, r.stderr);
+      assert.ok(fs.existsSync(path.join(out, 'alexandrov-fold.html')) && fs.existsSync(path.join(out, 'flint-0-x.patch')));
+    } else {
+      assert.equal(r.status, 1, r.stdout);
+      assert.match(r.stderr, re);
+      assert.ok(!fs.existsSync(out));
+    }
+  };
+  const commit = (f, s) => { put(f, s); git('commit', '-q', '-am', 'change'); git('tag', '-f', 'v9.9.9'); };
+  release();
+  put('new.txt', 'x');                             // the working copy
+  release(/the working copy has changes[^]*new\.txt/);
+  fs.rmSync(path.join(root, 'new.txt'));
+  put('README.md', 'alexandrov-fold, version 9.9.9, changed\n');
+  release(/the working copy has changes/);
+  git('checkout', '-q', 'README.md');
+  git('tag', '-d', 'v9.9.9');                     // the tag
+  release(/HEAD has the tag \(none\), not v9\.9\.9/);
+  git('tag', 'v9.9.8');
+  release(/HEAD has the tag v9\.9\.8, not v9\.9\.9/);
+  git('tag', '-d', 'v9.9.8');
+  git('tag', 'v9.9.9');
+  release();
+  put('dist/alexandrov-fold.html', page + STALE_MARK + '\n');   // the page
+  release(/built with --stale/);
+  put('dist/alexandrov-fold.html', page.replace('9.9.9', '9.9.8'));
+  release(/not built for version 9\.9\.9/);
+  put('dist/alexandrov-fold.html', page);
+  const cpp = path.join(dir, 'cpp');                // the sources, also if ALEX names unchanged ones
+  fs.cpSync(path.join(root, 'cpp'), cpp, { recursive: true });
+  env.ALEX = cpp;
+  commit('cpp/tools/certify_surf.cpp', 'd');
+  release(/cpp\/tools\/certify_surf\.cpp has changed since the build/);
+  commit('cpp/tools/certify_surf.cpp', 'c');
+  release();
+  commit('README.md', 'alexandrov-fold, version 9.9.8\n');     // README.md and CITATION.cff
+  release(/README\.md states version 9\.9\.8, package\.json 9\.9\.9/);
+  commit('README.md', 'no number here\n');
+  release();
+  commit('CITATION.cff', 'version: "9.9.8"\n');
+  release(/CITATION\.cff has version 9\.9\.8/);
 });
 
 // ---- the checks ----
@@ -190,16 +278,25 @@ test('check-certificate: a malformed file does not end the run', t => {
   assert.equal(r.stdout.match(/MALFORMED|REFUSED/g).length, bad.length);
   assert.match(r.stdout, /good\.json confirmed[^]*\n1 confirmed, 0 altered certificates refused, 9 bad\n$/);
 });
-test('serve: types, no caching, nothing outside, a quiet end', { timeout: 20000 }, async t => {
-  const p = spawn(process.execPath, [tool('serve.mjs'), '0'], { stdio: ['ignore', 'pipe', 'pipe'] });
+// Start tools/serve.mjs (from the given copy) on a free port: [process, port, get(path, host)].
+async function serving(t, file = tool('serve.mjs')) {
+  const p = spawn(process.execPath, [file, '0'], { stdio: ['ignore', 'pipe', 'pipe'] });
   t.after(() => p.kill('SIGKILL'));
+  const port = await new Promise(r => { p.stdout.once('data', d => r(/:(\d+)\//.exec(d)[1])); });
+  const get = (at, host) => new Promise((done, fail) => {     // (fetch would tidy the path first)
+    const headers = { 'If-Modified-Since': new Date().toUTCString(), ...(host === undefined ? {} : { Host: host }) };
+    http.get({ host: '127.0.0.1', port, path: at, headers }, r => {
+      let body = '';
+      r.on('data', d => { body += d; });
+      r.on('end', () => done(Object.assign(r, { body })));
+    }).on('error', fail);
+  });
+  return [p, port, get];
+}
+test('serve: types, no caching, nothing outside, a quiet end', { timeout: 20000 }, async t => {
+  const [p, port, get] = await serving(t);
   let err = '';
   p.stderr.on('data', d => { err += d; });
-  const port = await new Promise(r => { p.stdout.once('data', d => r(/:(\d+)\//.exec(d)[1])); });
-  const get = at => new Promise((done, fail) => {     // (fetch would tidy the path first)
-    const headers = { 'If-Modified-Since': new Date().toUTCString() };
-    http.get({ host: '127.0.0.1', port, path: at, headers }, r => { r.resume(); r.on('end', () => done(r)); }).on('error', fail);
-  });
   const types = { '/src/bi.js': 'text/javascript', '/package.json': 'application/json', '/': 'text/html; charset=utf-8' };
   for (const [f, type] of Object.entries(types)) {
     const r = await get(f);
@@ -209,9 +306,35 @@ test('serve: types, no caching, nothing outside, a quiet end', { timeout: 20000 
   const outside = ['/../../../../../../etc/hosts', '/%2e%2e/%2e%2e/etc/hosts', '/..%2f..%2fREADME.md'];
   for (const f of [...outside, '/.git/HEAD', '/src/%2e%2e/.git/HEAD'])
     assert.equal((await get(f)).statusCode, 404, f);
+  // only this machine by name, with the port (DNS rebinding)
+  for (const host of [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`, `LOCALHOST:${port}`])
+    assert.equal((await get('/package.json', host)).statusCode, 200, host);
+  for (const host of [`evil.example:${port}`, 'localhost', `localhost:${Number(port) + 1}`, `127.0.0.2:${port}`, `localhost.evil.example:${port}`])
+    assert.equal((await get('/package.json', host)).statusCode, 403, host);
   const end = new Promise(r => { p.on('exit', r); });
   err = '';
   p.kill('SIGINT');
   assert.equal(await end, 0);
   assert.equal(err, '');
+});
+test('serve: symlinks are followed only inside the root', { timeout: 20000 }, async t => {
+  const dir = scratch(t), root = path.join(dir, 'root'), out = path.join(dir, 'out');
+  for (const d of ['tools', 'sub', 'out']) fs.mkdirSync(path.join(d === 'out' ? dir : root, d), { recursive: true });
+  fs.copyFileSync(tool('serve.mjs'), path.join(root, 'tools/serve.mjs'));
+  fs.writeFileSync(path.join(root, 'sub/a.txt'), 'inside');
+  fs.writeFileSync(path.join(out, 'b.txt'), 'outside');
+  fs.symlinkSync(path.join(root, 'sub'), path.join(root, 'in-dir'));
+  fs.symlinkSync(path.join(root, 'sub/a.txt'), path.join(root, 'in-file.txt'));
+  fs.symlinkSync(out, path.join(root, 'out-dir'));
+  fs.symlinkSync(path.join(out, 'b.txt'), path.join(root, 'out-file.txt'));
+  fs.symlinkSync('../out', path.join(root, 'sub/up'));
+  const [, , get] = await serving(t, path.join(root, 'tools/serve.mjs'));
+  for (const f of ['/sub/a.txt', '/in-dir/a.txt', '/in-file.txt']) {
+    const r = await get(f);
+    assert.deepEqual([r.statusCode, r.body], [200, 'inside'], f);
+  }
+  for (const f of ['/out-dir/b.txt', '/out-file.txt', '/sub/up/b.txt', '/out-dir/', '/sub/up/'])
+    assert.equal((await get(f)).statusCode, 404, f);
+  const list = (await get('/')).body;
+  assert.ok(list.includes('in-dir') && list.includes('in-file.txt') && !list.includes('out-'), list);
 });

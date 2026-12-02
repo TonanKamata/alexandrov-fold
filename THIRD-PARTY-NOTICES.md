@@ -22,8 +22,8 @@ Copyright notices of the libraries (from the release archives above):
 - GMP: Copyright 1991, 1993-1997, 1999-2016, 2020, 2021 Free Software Foundation, Inc.
 - MPFR: Copyright 1999-2025 Free Software Foundation, Inc. Contributed by the Pascaline and
   Caramba projects, INRIA.
-- FLINT: Copyright (C) William Hart, Fredrik Johansson and the other FLINT authors listed in the
-  file `AUTHORS` of the release archive.
+- FLINT: the archive has no single copyright line. Each source file carries the copyright
+  notice of its authors, and the authors are listed in the file `AUTHORS` of the archive.
 
 The SHA-256 checksums of the archives used are in `wasm/SHA256SUMS`. The texts of the
 licenses are in `licenses/LGPL-3.0.txt` and `licenses/GPL-3.0.txt` (the LGPL v3 is a set of
@@ -37,11 +37,12 @@ change any computation. GMP and MPFR are used unmodified.
 
 **Corresponding source and relinking (LGPL v3, section 4).** Anyone who receives
 `dist/certify.wasm`, `dist/certify.cjs` or `dist/alexandrov-fold.html` can obtain the complete
-corresponding source from this repository: the certifier and the application (all under the MIT
+corresponding source from the release of this repository with the same version number. The
+source tree at the tag of the release holds the certifier and the application (all under the MIT
 License), the build scripts in `wasm/`, the patch above, and the checksums of the unmodified
-library archives, which are available from the official sites listed above. A release of this
-repository that includes the built page or the WebAssembly files attaches the three library
-archives (`gmp-6.3.0.tar.xz`, `mpfr-4.2.2.tar.xz`, `flint-3.6.0.tar.xz`) and the patch, so that
+library archives; the archives themselves are not in the tree. They are attached to the
+release, and are also available from the official sites listed above. A release that includes
+the built page or the WebAssembly files attaches the three library archives (`gmp-6.3.0.tar.xz`, `mpfr-4.2.2.tar.xz`, `flint-3.6.0.tar.xz`) and the patch, so that
 the corresponding source stays available from the same place as the binaries;
 `node tools/release-assets.mjs` collects these files, after checking them against
 `wasm/SHA256SUMS`, together with the built page, the WebAssembly files, `LICENSE`, this file

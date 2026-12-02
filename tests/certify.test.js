@@ -51,6 +51,20 @@ test('an answer for something else is refused', () => {
   const moved = copy(answer); moved.certificate.polys[0][0] = '7';
   assert.throws(() => confirmed(m, moved, tr));
 });
+test('a certificate in a number field for other triangles is refused', () => {
+  for (const name of ['square 0 1/3', 'tri 0 1/3', 'L 2 1/2', 'box 1x1x65536']) {
+    const { surf, answer } = DATA[name], { m } = parseSurf(surf), tr = { get: () => [] };
+    assert.equal(answer.record.proof, 'field', name);
+    assert.ok(confirmed(m, answer, tr).ok, name);
+    const bad = (change, re) => { const x = copy(answer); change(x.certificate.triangles); assert.throws(() => confirmed(m, x, tr), re, name); };
+    bad(t => { t[0].reverse(); }, /another triangulation/);
+    bad(t => { [t[0], t[1]] = [t[1], t[0]]; }, /another triangulation/);
+    bad(t => { t[0].push(t[0].shift()); }, /another triangulation/);
+    bad(t => { t.pop(); }, /another triangulation/);
+    const old = copy(answer); delete old.certificate.triangles;   // as the certifier wrote before
+    assert.throws(() => confirmed(m, old, tr), /does not name its triangles/, name);
+  }
+});
 test('an interval proof for something else is refused', () => {
   for (const [name, { F, doc }] of own) {
     const { answer } = DATA[name];

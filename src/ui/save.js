@@ -91,7 +91,7 @@ $('file').onchange = async () => {
     app.sel = app.edit = app.chain = app.cut = app.cutting = null;
     setDoc(d);
     fitView();
-  } catch (e) { console.error(e); toast(t('badFile')); }
+  } catch (e) { console.error(e); toast(e?.tooLarge ? t('tooLarge', e.tooLarge) : t('badFile')); }
   $('file').value = '';
 };
 Object.assign(ui, { saveChanged });

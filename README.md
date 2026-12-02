@@ -113,7 +113,7 @@ been found.
 | net with creases | PDF, SVG, FOLD | cuts as solid lines, folds (all mountain folds seen from outside) as dash-dotted lines; gluings that lie flat in the plane become folds instead of cuts; FOLD also holds the folded coordinates |
 | gluing diagram | PDF, SVG | the pairs of glued edges, marked by the same letter and arrows of the same direction |
 | folded solid | PDF, SVG, PNG, STL, OBJ | the solid seen from the present direction, and its shape; a flat doubly covered polygon has no STL or OBJ |
-| data | JSON, certificate | the document, which "Open" reads back, and the certificate when the edges are certified |
+| data | JSON, certificate | the document, which "Open" reads back (a file with more than 10000 polygon edges or more than 10000 gluings is refused), and the certificate when the edges are certified |
 
 Provisional edges are amber in PDF and SVG.
 
@@ -126,20 +126,24 @@ Provisional edges are amber in PDF and SVG.
 2. **Edges.** When the conditions hold, the Bobenko–Izmestiev deformation is solved numerically
    and its intermediate edge sets are drawn on the net and on the solid. These edges are
    **provisional** (amber): floating-point results, not a proof.
-3. **Proof.** In parallel, the certifier (WebAssembly) proves the edges. For polyhedra all of
-   whose faces are triangles, the existence of a solution of the edge-length equations and the
-   convexity are proved by interval arithmetic; otherwise the number field of the coordinates is
-   found and the proof is an exact computation. A proved result becomes **certified** (green),
+3. **Proof.** In parallel, the certifier (WebAssembly) proves the edges. It first tries a proof
+   by interval arithmetic of the existence of a solution of the edge-length equations and of the
+   convexity, which can succeed only when all faces of the polyhedron are triangles; when this
+   gives no proof, the number field of the coordinates is found and the proof is an exact
+   computation. A proved result becomes **certified** (green),
    and its certificate (JSON) can be saved. After certification, the edges shown are the proved
    ones. Without a proof within 10 minutes, or when no proof is obtained, the result stays
    provisional and the reason is shown. A surface that folds flat (a doubly covered polygon) is
-   recognized exactly by the application itself, which then shows it as certified.
+   recognized exactly by the application itself, which then shows it as certified; this case
+   rests on that test alone, and no certificate is checked for it.
 
-   The proof is a computer proof. It relies on the correctness of the certifier and of FLINT;
+   The proof is a computer proof. It relies on the correctness of the certifier and of the
+   libraries it is built on (FLINT, GMP, MPFR, and the C and C++ libraries of Emscripten);
    of the conversion from the gluing to the triangulated surface; of the check in the page
    (`confirmed` in `src/certify.js`) that matches a certificate with the triangulation, by
-   comparing edge lengths in floating point to a relative error of 10⁻⁹, and finds the edges
-   from bounds on Gram determinants; and, for flat surfaces, of the exact test `flatRim` in
+   comparing the triangles named in the certificate with its own exactly and the edge lengths
+   in floating point to a relative error of 10⁻⁹, and finds the edges from bounds on Gram
+   determinants; and, for flat surfaces, of the exact test `flatRim` in
    `src/surface.js`. Interval certificates can be re-checked independently
    (`tools/check-certificate.mjs`, below); certificates by exact computation in a number field,
    the conversion from the gluing and the flat test cannot.
@@ -153,11 +157,16 @@ Provisional edges are amber in PDF and SVG.
 - **Scope.** For a sphere glued as described in Input, the application computes the convex
   polyhedron of Alexandrov's theorem (its combinatorial type and squared edge lengths)
   numerically and, when the certifier succeeds, with a computer proof.
-- **Complexity.** In a paper in preparation, the author proves that, when the edge lengths are
-  rational, this problem can be solved exactly in 2^O(k)·poly(n, b) bit operations, where n is the
-  number of polygon vertices and b the bit length of the input numbers; this is polynomial for
-  fixed k. That result is not established here, and the reference will be added when the paper
-  is available. Nothing in this repository depends on it.
+- **Complexity.** The author has a proof, not yet published or refereed, of the following. For
+  polygons whose angles are multiples of π/k and whose edge lengths are rational, a combinatorial
+  type of the polyhedron (its edges as arcs on the glued surface, with diagonals that triangulate
+  the faces) and the squared lengths of these arcs can be computed exactly in 2^O(k)·poly(n, b)
+  bit operations; a flat polyhedron is reported as such. Here n is the number of polygon
+  vertices, including the points that divide an edge where a gluing ends, and b is the bit length
+  of the rational numbers of the input, the lengths between consecutive vertices. The
+  coordinates of the vertices of the polyhedron are not part of this output. The bound is
+  polynomial for fixed k. This claim is not established here, and the reference will be added
+  when the paper is available. Nothing in this repository depends on it.
 - **Relation to the implementation.** The certifier does not implement that algorithm: it proves
   the numerical candidate as in step 3 above. It has no running-time guarantee; when it runs out
   of time it reports the case as undecided, and it does not report as certified a result it has
@@ -172,7 +181,9 @@ install.
 node tools/serve.mjs
 ```
 
-and open http://127.0.0.1:8791/ (the server listens only on this address). Proofs need
+and open http://127.0.0.1:8791/ (the server listens only on this address, answers only
+requests addressed to `localhost`, `127.0.0.1` or `[::1]` with its port, and serves only files
+inside this directory). Proofs need
 `dist/certify.cjs` and `dist/certify.wasm` (below); without them the application stops at the
 provisional edges. The single-file version, which opens from the file system (by a double
 click), is built into `dist/alexandrov-fold.html` by
@@ -221,7 +232,8 @@ bash wasm/build-deps.sh
 bash wasm/build.sh
 ```
 
-The first builds the three libraries for wasm64 (about ten minutes); the second builds the
+The first builds the three libraries for wasm64 (about ten minutes; the path of this directory
+must not contain a space); the second builds the
 certifier from `cpp/` and wraps its input and output in `wasm/certify_wasm.cpp`. FLINT is
 patched for WebAssembly without changing any computation; see
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Both `wasm/build.sh` and `npm run build` take
@@ -235,6 +247,9 @@ libraries and the license texts as well (LGPL v3). After `npm run build`,
 node tools/release-assets.mjs
 ```
 
+stops unless the working copy is clean, the current commit has the tag `v<version>`,
+`CITATION.cff` and this README name that version, and the page and the WebAssembly files were
+built from the sources of this tree, without `--stale`. It then
 checks the three archives against `wasm/SHA256SUMS` and collects them, the FLINT patch, the page,
 the WebAssembly files, `LICENSE`, `THIRD-PARTY-NOTICES.md` and the texts of `licenses/` (in a
 subdirectory `licenses/`) in `release/v<version>/`, the files to attach to the release.
@@ -266,7 +281,8 @@ c++ -O2 -std=c++17 -ffp-contract=off -DALEX_NATIVE_TEST \
 ALEX_TMP=/tmp/af-input.surf build/certify_native a.surf b.surf
 ```
 
-(add `-I` and `-L` for the directories of FLINT, MPFR and GMP if the compiler does not find them).
+(add `-I` and `-L` for the directories of FLINT, MPFR and GMP if the compiler does not find them;
+with Homebrew on macOS, `-I$(brew --prefix)/include -L$(brew --prefix)/lib`).
 The answers for `square 0 1/3`, `tri 0 1/3` and `L 2 1/2` were made with `PROOF=field` in the
 environment, which asks for the proof in a number field where the page would use the interval
 proof, so that the tests cover both kinds of proof.
@@ -314,7 +330,7 @@ node tools/check-certificate.mjs --controls /tmp/af-prover/certificates/*.json
 
 re-checks the interval certificates (those with `interval_proof`) independently, with exact
 rational arithmetic in Node.js alone (no other modules) (`--controls` also checks that altered
-certificates are rejected).
+certificates are refused, each for the reason it was altered for).
 
 ## Known limitations
 
@@ -372,7 +388,11 @@ Further reading:
 - D. Kane, G. N. Price and E. D. Demaine, A pseudopolynomial algorithm for Alexandrov's theorem,
   WADS 2009, LNCS 5664, 435–446, arXiv:0812.5030.
 - E. D. Demaine and J. O'Rourke, *Geometric Folding Algorithms*, Cambridge University Press,
-  2007 (gluing polygons into convex polyhedra).
+  2007 (gluing polygons into convex polyhedra; the foldings of the Latin cross, three of which
+  are among the examples).
+- J. Mitani and R. Uehara, Polygons folding to plural incongruent orthogonal boxes, CCCG 2008
+  (polygons that fold into the two boxes 1×1×5 and 1×2×3; the polygon of the example was found
+  by a random search of our own).
 - Alexandrov Polyhedron Editor by S. Sechelmann (TU Berlin), an earlier interactive
   implementation of the Bobenko–Izmestiev algorithm:
   https://www3.math.tu-berlin.de/geometrie/ps/software.shtml
@@ -381,7 +401,8 @@ The references of the certifier are in [cpp/README.md](cpp/README.md).
 
 ## License
 
-MIT License (see [LICENSE](LICENSE)). The WebAssembly build of the certifier contains GMP, MPFR
+MIT License (see [LICENSE](LICENSE)); the data made in this repository, such as the examples and
+the test data, are under the same license. The WebAssembly build of the certifier contains GMP, MPFR
 and FLINT, statically linked, which are under the GNU LGPL. See
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for these and the other components, how to
 obtain the source of the libraries and relink, and what to distribute with the built files

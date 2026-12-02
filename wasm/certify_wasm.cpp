@@ -6,11 +6,13 @@
 //     {"record": the record of certify_surf,
 //      "bi_flips": flips made by the Bobenko-Izmestiev run that gave the candidate,
 //      "nv": number of cone points,
-//      "certificate": {"f", "theta", "polys", "key_of", "s"}        (if certified in a number field)
-//      "interval": {"bits", "triangles", "edges", "coordinates"}}   (if certified by the interval proof)
+//      "certificate": {"f", "theta", "polys", "key_of", "s", "triangles"}   (if certified in a number field)
+//      "interval": {"bits", "triangles", "edges", "coordinates"}}         (if certified by the interval proof)
 //
 // The certificate: D_ac = polys[key_of[a * nv + c]](theta) for a < c, where theta is the root
 // of f next to the given decimal; the half-edges are those of the input after the flips.
+// triangles, in both cases: the vertices of the half-edges 3t, 3t + 1, 3t + 2 of the surface the
+// proof is about (the input after the flips), so that a reader can compare it with its own.
 // The interval proof: one point with the given edge lengths, and no other, lies within
 // 2^(-bits/2) of the coordinates (integers, over 2^bits); see alex/certify.hpp.
 #include <algorithm>
@@ -32,16 +34,18 @@
 #include "alex/flat.hpp"
 #include "alex/surf_io.hpp"
 
-static std::vector<int> hook_flips;
+static std::vector<int> hook_flips, hook_tail;   // hook_tail: the tail after the flips
 
 static alex::BIResult hook_bi(const alex::Surface& S, long N, const std::vector<long>& tot, const std::vector<double>* len) {
     alex::BIResult B = alex::solve_bi(S, N, tot, len);
     hook_flips = B.flips;
+    hook_tail = B.final_tail;
     return B;
 }
 static alex::BIResult hook_bi_hp(const alex::Surface& S, long N, const std::vector<long>& tot) {
     alex::BIResult B = alex::solve_bi_hp(S, N, tot);
     hook_flips = B.flips;
+    hook_tail = B.final_tail;
     return B;
 }
 
@@ -86,6 +90,7 @@ extern "C" const char* alex_certify(const char* text, double budget) {
     const std::string path = std::getenv("ALEX_TMP") ? std::getenv("ALEX_TMP") : "/input.surf";
     std::ofstream(path) << text;
     hook_flips.clear();
+    hook_tail.clear();
     last_interval = {};
     setenv("CERT_THREADS", "1", 1);
     int nv = 0;
@@ -102,11 +107,14 @@ extern "C" const char* alex_certify(const char* text, double budget) {
         s += ", \"interval\": {\"bits\": " + std::to_string(last_interval.bits) + ", \"triangles\": " + list(tri) +
              ", \"edges\": " + list(edges) + ", \"coordinates\": " + list(x) + "}";
     } else if (certified && proof_kind == esc("field")) {
+        // certify_from_bi has checked that the exact replay of the flips gives this tail
         const auto& c = cert_test::last_candidate();
-        std::vector<std::string> polys;
+        std::vector<std::string> polys, tri;
         for (auto& p : c.polys) polys.push_back(list(p, true));
+        for (std::size_t h = 0; h + 2 < hook_tail.size(); h += 3)
+            tri.push_back(list(std::vector<int>(hook_tail.begin() + h, hook_tail.begin() + h + 3)));
         s += ", \"certificate\": {\"f\": " + list(c.f, true) + ", \"theta\": " + esc(c.theta) + ", \"polys\": " + list(polys) +
-             ", \"key_of\": " + list(c.key_of) + ", \"s\": " + std::to_string(c.s) + "}";
+             ", \"key_of\": " + list(c.key_of) + ", \"s\": " + std::to_string(c.s) + ", \"triangles\": " + list(tri) + "}";
     }
     out = s + "}";
     return out.c_str();

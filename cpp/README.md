@@ -3,8 +3,8 @@
 Exact computations on flat cone surfaces glued from polygons over a number field K, written
 directly on FLINT, and the certifier `certify_surf`, which proves the convex polyhedron of
 Alexandrov's theorem [Ale05] for a triangulated flat surface over **Q**(ζ_N), when it
-succeeds. The certifier is not the algorithm, polynomial for fixed k, of the paper in preparation
-mentioned in [Scope and complexity](../README.md#scope-and-complexity) (a result not established
+succeeds. The certifier is not the algorithm, polynomial for fixed k, of the unpublished proof
+mentioned in [Scope and complexity](../README.md#scope-and-complexity) (a claim not established
 here, on which nothing in this directory depends), and it has no running-time guarantee.
 
 The browser application in the parent directory runs `certify_surf` as WebAssembly
@@ -62,7 +62,7 @@ cmake --build build/cpp -j 8
 ctest --test-dir build/cpp --output-on-failure
 ```
 
-All inputs of the tests are in `tests/` (no test framework is used). The build and all tests
+All inputs of the tests are in `cpp/tests/` (no test framework is used). The build and all tests
 pass on macOS (Apple clang, FLINT 3.6.0 from Homebrew) and, in continuous integration
 (`../.github/workflows/ci.yml`), on Ubuntu 24.04 x86-64 (GCC, GMP and MPFR of the distribution,
 FLINT 3.6.0 built from its release archive).

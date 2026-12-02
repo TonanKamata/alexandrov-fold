@@ -116,7 +116,12 @@ export function confirmed(m0, out, tracer) {
   const box = rec.proof === 'interval' ? out.interval : null;
   if (rec.status !== 'certified' || !(box || out.certificate)) return null;
   const m = applyFlips(m0.clone(), out.bi_flips), { F } = m, nv = m.nv;
-  if (box && box.triangles.flat().join() !== [...m.tail].join())
+  // the triangles of the proof, compared exactly (an answer of an older certifier has none for
+  // the proof in a number field)
+  const triangles = box ? box.triangles : out.certificate.triangles;
+  if (!Array.isArray(triangles))
+    throw new Error('the certificate does not name its triangles (made by an older version): certify again');
+  if (triangles.flat().join() !== [...m.tail].join())
     throw new Error('the certificate belongs to another triangulation');
   const D = box ? boxDistances(box) : distances(nv, out.certificate), B = BigInt(D.B);
   let max = 0n;
@@ -125,7 +130,7 @@ export function confirmed(m0, out, tracer) {
     if (d <= 0n) throw new Error('the certificate has a distance that is not positive');
     if (d > max) max = d;
   }
-  for (let h = 0; h < m.nh; h++) {                 // the edges are those of the surface
+  for (let h = 0; h < m.nh; h++) {                 // and the distances are the lengths of its edges
     const z = F.approx(m.vec[h]), l = z.re * z.re + z.im * z.im, d = toFloat(D.at(m.tail[h], m.tail[m.twin[h]]), D.B);
     if (!(Math.abs(l - d) <= 1e-9 * d)) throw new Error('the certificate belongs to another triangulation');
   }
@@ -168,7 +173,8 @@ const BOX_NOTE = 'triangles: the faces (vertices in the order of the half-edges 
   + 'first two, for the first triangle abc), and there every vertex lies strictly on the same side of the plane of every '
   + 'triangle it does not belong to. tools/check-certificate.mjs checks this';
 const DISTANCE_NOTE = 'D[a][c] (a < c) is the polynomial polys[key_of[a * nv + c]] (coefficients from the constant term on) '
-  + 'at theta, the root of f nearest to the given decimal';
+  + 'at theta, the root of f nearest to the given decimal; triangles: those of the surface after flips (vertices in the '
+  + 'order of its half-edges)';
 // The file offered for download.
 export function certificateFile(docJson, m0, out, res, stamp) {
   const rec = { ...out?.record };
