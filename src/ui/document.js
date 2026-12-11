@@ -24,6 +24,23 @@ function digest(doc) {
   }
   return n;
 }
+// The document set aside when a link opened another one over it (see openLinked in main.js), or
+// null.  One place: a linked document that was not edited is not worth keeping, so several links
+// in a row do not push out what was drawn before the first.
+const textOf = doc => JSON.stringify(M.toJSON(doc));
+export const aside = () => store.get('af-before-link');
+export function openLink(text, keep) {
+  const now = textOf(app.doc), d = readDoc(text), linked = textOf(d);
+  if (keep && now !== linked && now !== store.get('af-linked')) store.set('af-before-link', now);
+  setDoc(d);
+  store.set('af-linked', linked);
+}
+export function swapAside() {                      // nothing is lost: what is open now is set aside
+  const d = readDoc(aside());
+  store.set('af-before-link', textOf(app.doc));
+  app.sel = app.edit = app.chain = app.cut = app.cutting = null;
+  setDoc(d);
+}
 const floatsOf = doc => new Map(doc.polys.map(P => [P.id, vertsF(doc.F, P)]));
 let unsaved = false;                               // it has been said that nothing can be stored
 function adopt(n) {

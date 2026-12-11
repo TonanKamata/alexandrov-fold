@@ -6,6 +6,8 @@ edges of the polyhedron numerically, tries to prove them with a rigorous certifi
 arithmetic or by exact computation in a number field), and animates the folding. Everything runs
 in the browser, without any network access.
 
+**[Open the application](https://tonankamata.github.io/alexandrov-fold/)** — nothing to install.
+
 This repository contains
 
 - the browser application (`index.html`, `src/`),
@@ -122,7 +124,7 @@ Provisional edges are amber in PDF and SVG.
 
 ### Passing a document in the address
 
-If the address of the page ends with `#doc=` and a document (JSON), the page reads that document when it opens. The string is the JSON compressed with deflate-raw and written in base64url; `linkOf` in `src/link.js` makes it. The part after `#` is not sent to any server, so a page opened as a file can receive it too. The document is removed from the address after it is read, so a reload keeps the edits. Another page, such as an atlas of nets, can use this to open a gluing.
+If the address of the page ends with `#doc=` and a document (JSON), the page reads that document when it opens. The string is the JSON compressed with deflate-raw and written in base64url; `linkOf` in `src/link.js` makes it. The part after `#` is not sent to any server, so a page opened as a file can receive it too. The document is removed from the address after it is read, so a reload keeps the edits. What was on the board before is set aside: the "…" menu swaps the two, also after the page is reloaded. Another page, such as an atlas of nets, can use this to open a gluing.
 
 ## What is checked and shown
 

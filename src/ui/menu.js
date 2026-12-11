@@ -1,7 +1,7 @@
 // The menu, and the language of the page.
-import { app, future, t, ui } from './app.js';
+import { app, future, t, toast, ui } from './app.js';
 import { sci } from './band.js';
-import { redo, setDoc, undo } from './document.js';
+import { aside, redo, setDoc, swapAside, undo } from './document.js';
 import { $, el, store } from './dom.js';
 import { fitView, fold3 } from './folding.js';
 import { PROOF_LIMIT } from './live.js';
@@ -39,6 +39,9 @@ $('more').onclick = () => openPop($('more'), p => {
   bar();
   item('save', () => openPop($('more'), fillSave), !app.doc.polys.length);
   item('load', () => $('file').click());
+  if (aside()) item('beforeLink', () => {
+    try { swapAside(); fitView(); } catch (e) { console.error(e); toast(t('badFile')); }
+  });
   bar();
   item('', () => {
     app.lang = app.lang === 'ja' ? 'en' : 'ja';

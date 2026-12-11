@@ -6,7 +6,7 @@ import * as M from '../model.js';
 import * as S from '../shape.js';
 import { app, c2, t, toast, ui, view } from './app.js';
 import { searchRest } from './completion.js';
-import { readDoc, refresh, setDoc } from './document.js';
+import { openLink, readDoc, refresh, setDoc } from './document.js';
 import { textOfLink } from '../link.js';
 import { $, store } from './dom.js';
 import { fitView, fold3 } from './folding.js';
@@ -87,17 +87,19 @@ if (!opened) refresh(EXAMPLES.cross_cube());
 language();
 fitView();
 if (kept && !opened) toast(t('badStored'));
-// A document in the address (#doc=..., see link.js) opens over the kept one, which stays one undo away.
+// A document in the address (#doc=..., see link.js) opens over the present one, which stays one
+// undo away and, beyond this visit, set aside for the menu (not the example of a first visit).
+let mine = opened;
 async function openLinked() {
   try {
     const text = await textOfLink(location.hash);
     if (text === null) return;
-    setDoc(readDoc(text));
+    openLink(text, mine);
     fitView();
   } catch (e) { console.error(e); toast(t('badLink')); }
   history.replaceState(null, '', location.pathname + location.search);   // a reload keeps the edits
 }
-openLinked();
+openLinked().then(() => { mine = true; });
 addEventListener('hashchange', openLinked);
 if (location.hash === '#test') {                   // for tools/check-ui.js
   const parts = { app, editMarks, setTool, fold3, view, toScr, toWorld, segPts, cornerAt, corners, pills, rotHandle, arcOf, setDoc,

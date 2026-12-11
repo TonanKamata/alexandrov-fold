@@ -723,6 +723,32 @@ const tests = {
       r.push(await again(bad, w => json(w) === text && says(w) === 'block' && aside(bad)) === true);
     return all(r);
   },
+  async 'a link: what was drawn is set aside, and the menu swaps the two'() {
+    const { linkOf } = await import('/src/link.js');
+    const json = () => JSON.stringify(af.M.toJSON(af.doc)), swap = () => {
+      $('more').click();
+      popButtons('.item').find(b => /リンクを開く前|before the link/.test(b.textContent)).click();
+    };
+    const texts = ['cross_oct', 'tetra'].map(n => JSON.stringify(af.M.toJSON(af.EXAMPLES[n]())));
+    const follow = async text => {
+      location.hash = await linkOf(text);
+      return until(() => !location.hash && json() === text, 5000);
+    };
+    const keys = ['af-before-link', 'af-linked'];
+    for (const k of keys) localStorage.removeItem(k);
+    try {
+      shape(2, [[4, 0, 0]]);
+      const mine = json(), r = [];
+      r.push(await follow(texts[0]), localStorage.getItem(keys[0]) === mine);
+      r.push(await follow(texts[1]), localStorage.getItem(keys[0]) === mine);   // a link over an unedited link
+      swap(); r.push(json() === mine, localStorage.getItem(keys[0]) === texts[1]);
+      swap(); r.push(json() === texts[1], localStorage.getItem(keys[0]) === mine);
+      undo(); r.push(json() === mine);
+      return all(r);
+    } finally {
+      for (const k of keys) localStorage.removeItem(k);
+    }
+  },
   async 'nothing lies outside the window'() {
     af.setTool('select');
     const out = ['plus', 'undo', 'more', 'mode', 'chip', 'band', 'tools'].filter(n => {
