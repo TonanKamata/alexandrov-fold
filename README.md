@@ -18,7 +18,7 @@ This repository contains
 Japanese: [README.ja.md](README.ja.md).
 
 Author: Tonan Kamata. To cite this software, use the metadata in [CITATION.cff](CITATION.cff)
-(GitHub shows it as "Cite this repository"): alexandrov-fold, version 1.2.1,
+(GitHub shows it as "Cite this repository"): alexandrov-fold, version 1.3.0,
 https://github.com/TonanKamata/alexandrov-fold, https://doi.org/10.5281/zenodo.24748153 (the DOI
 of all versions; each version also has its own DOI on Zenodo).
 

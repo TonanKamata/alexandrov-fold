@@ -10,7 +10,7 @@
 
 English: [README.md](README.md)
 
-作者：Tonan Kamata。このソフトウェアを引用するときは [CITATION.cff](CITATION.cff) の情報を使ってください（GitHub では「Cite this repository」として表示されます）：alexandrov-fold, version 1.2.1, https://github.com/TonanKamata/alexandrov-fold, https://doi.org/10.5281/zenodo.24748153（全ての版をまとめる DOI。版ごとの DOI も Zenodo にあります）
+作者：Tonan Kamata。このソフトウェアを引用するときは [CITATION.cff](CITATION.cff) の情報を使ってください（GitHub では「Cite this repository」として表示されます）：alexandrov-fold, version 1.3.0, https://github.com/TonanKamata/alexandrov-fold, https://doi.org/10.5281/zenodo.24748153（全ての版をまとめる DOI。版ごとの DOI も Zenodo にあります）
 
 ## 入力
 
